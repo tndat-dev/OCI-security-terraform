@@ -381,7 +381,7 @@ Script đóng gói `modules/` và `stacks/lz-core/` thành file zip, tạo stack
 
 ![Ảnh 1.5 — Log job Apply](img/bc1/anh-1.05-orm-apply-log.png){width=6.3in}
 
-> **📸 Ảnh 1.6** — Job Apply **mới nhất** → *Outputs*. **Chụp**: `compartment_ids`, `workload_landing` và `hub_firewall` (`enabled = true`, `routing_active = true`, IP 10.157.0.10 / 10.157.0.74).
+![Ảnh 1.6 — Outputs của job Apply mới nhất (compartment_ids, workload_landing, hub_firewall)](img/bc1/anh-1.6.png){width=6.3in}
 
 ![Ảnh 1.7 — Variables sinh từ schema.yaml](img/bc1/anh-1.07-orm-variables.png){width=6.3in}
 
@@ -407,7 +407,7 @@ Domain *Default* và mọi group/dynamic group nằm ở **root compartment** c�
 
 ![Ảnh 1.11 — Thành viên của grp-tndat-lzp-admins](img/bc1/anh-1.11-group-users.png){width=6.3in}
 
-> **📸 Ảnh 1.12** — *Identity & Security → Policies*, **Compartment** = `tndat-lz-cmp`. **Chụp**: danh sách 9 policy `pol-tndat-lzp-*`.
+![Ảnh 1.12 — 9 policy pol-tndat-lzp-* trong tndat-lz-cmp](img/bc1/anh-1.12.png){width=6.3in}
 
 ![Ảnh 1.13d — Statement của pol-tndat-lzp-auditors](img/bc1/anh-1.13d-pol-auditors.png){width=6.3in}
 
@@ -437,7 +437,7 @@ Domain *Default* và mọi group/dynamic group nằm ở **root compartment** c�
 
 ![Ảnh 1.21b — NSG của vcn-lzp-aims-prod](img/bc1/anh-1.21b-vcn-aims-prod-nsg.png){width=6.3in}
 
-> **📸 Ảnh 1.21c** — Compartment `cmp-lzp-platform` → `vcn-lzp-platform` → *Subnets*: 4 subnet `sn-lzp-platform-{mgmt, shared-svc, cicd, observability}`.
+![Ảnh 1.21c — 4 subnet của vcn-lzp-platform](img/bc1/anh-1.21c.png){width=6.3in}
 
 #### Subnet
 
@@ -461,7 +461,7 @@ DRG route table quyết định traffic **đi ra khỏi** một attachment đư�
 
 ![Ảnh 1.22 — Master key key-tndat-lzp-mek (HSM) trong vault-tndat-lzp](img/bc1/anh-1.22-vault-key-mek.png){width=6.3in}
 
-> **📸 Ảnh 1.23** — *Identity & Security → Cloud Guard → Configuration → Targets* → `cg-target-tndat-lzp`.
+![Ảnh 1.23 — Cloud Guard target cg-target-tndat-lzp](img/bc1/anh-1.23.png){width=6.3in}
 
 <!-- INV:SECSVC -->
 
@@ -473,14 +473,18 @@ DRG route table quyết định traffic **đi ra khỏi** một attachment đư�
 | 2. Kubernetes (qua Bastion) | StorageClass CMK, operator CloudNativePG, PostgreSQL HA, AIMS, ingress-nginx (Private LB), nạp dữ liệu mẫu | Pod Running; Private LB 10.157.6.30 |
 | 3. Gắn backend (Terraform CLI) | Đưa IP Private LB vào backend set của Public LB | HTTP/HTTPS 200 qua 141.147.178.109 |
 
-> **📸 Ảnh 1.24** — Terminal: kết quả `terraform apply` (dòng `Apply complete!` và các output `oke_cluster_id`, `oke_private_endpoint`, `lb_public_ip`, `private_lb_ip`).
->
-> **📸 Ảnh 1.25** — *Storage → Buckets* → `tndat-lz-tfstate` → *Objects*: `app-aims/terraform.tfstate` (state lưu trên OCI).
->
-> **📸 Ảnh 1.26** — *Developer Services → Kubernetes Clusters (OKE)* (compartment `cmp-lzp-aims-prod-project`) → `oke-aims-prod`: endpoint private trong 10.157.6.64/28, không có public endpoint. Tab *Node pools* → `np-aims-prod` → *Nodes*: 3 node Active ở 3 fault domain.
->
-> **📸 Ảnh 1.27** — *Networking → Load balancers*: 2 LB (`lb-aims-prod` public ở hub; LB private do OKE tạo ở `sn-lzp-aims-prod-app-lb`), cột *Overall health* = OK.
->
+![Ảnh 1.25 — State app-aims/terraform.tfstate trong bucket tndat-lz-tfstate](img/bc1/anh-1.25.png){width=6.3in}
+
+![Ảnh 1.26 — Cụm OKE oke-aims-prod (endpoint private, node pool)](img/bc1/anh-1.26a.png){width=6.3in}
+
+![Ảnh 1.26 (tiếp)](img/bc1/anh-1.26b.png){width=6.3in}
+
+![Ảnh 1.27 — 2 load balancer: lb-aims-prod (public, hub) và LB private do OKE tạo](img/bc1/anh-1.27a.png){width=6.3in}
+
+![Ảnh 1.27 (tiếp)](img/bc1/anh-1.27b.png){width=6.3in}
+
+![Ảnh 1.27 (tiếp)](img/bc1/anh-1.27c.png){width=6.3in}
+
 > **📸 Ảnh 1.28** — Trình duyệt mở `https://141.147.178.109/`: trang chủ AIMS.
 
 **Cấu hình thực tế của cụm OKE, load balancer và WAF:**
@@ -491,9 +495,11 @@ DRG route table quyết định traffic **đi ra khỏi** một attachment đư�
 
 Mở phiên **SOCKS5** (dynamic port forwarding) trên OCI Bastion; kubectl/helm đi qua proxy này tới Kubernetes API private, SSH tới worker đi qua cùng tunnel. Không cần IP public, VPN hay mở cổng trên Internet; phiên tự hết hạn.
 
-> **📸 Ảnh 1.29** — *Identity & Security → Bastion* → `bastiontndatlzp` → *Sessions*: phiên `socks-…` (Dynamic port forwarding, Active).
->
-> **📸 Ảnh 1.30** — Terminal: danh sách node (3 node Ready) và danh sách pod (aims, data, ingress-system Running).
+![Ảnh 1.29 — Bastion bastiontndatlzp và phiên SOCKS (Dynamic port forwarding)](img/bc1/anh-1.29a.png){width=6.3in}
+
+![Ảnh 1.29 (tiếp)](img/bc1/anh-1.29b.png){width=6.3in}
+
+![Ảnh 1.30 — kubectl qua Bastion: 3 node Ready, pod Running](img/bc1/anh-1.30.png){width=6.3in}
 
 ## 6.8. Bước 7 — Hub A (2 OCI Network Firewall)
 
@@ -508,11 +514,15 @@ Mở phiên **SOCKS5** (dynamic port forwarding) trên OCI Bastion; kubectl/helm
 
 Sau khi bật, plan chạy lại cho kết quả **No changes**. Khi đổi rule (thêm `deny-all-log`, rule cho OKE), policy được xoay vòng: policy mới tạo trước, firewall chuyển sang, policy cũ bị xóa — ứng dụng không gián đoạn.
 
-> **📸 Ảnh 1.31** — *Identity & Security → Network Firewall → Firewalls* (compartment `cmp-lzp-network`): `nfw-lzp-hub-dmz` và `nfw-lzp-hub-int` Active, IP 10.157.0.10 / 10.157.0.74.
->
-> **📸 Ảnh 1.32** — *Network firewall policies* → policy `nfwp-lzp-hub-int-…` → *Security rules*: 5 rule, rule cuối `deny-all-log` (Drop).
->
-> **📸 Ảnh 1.33** — Policy `nfwp-lzp-hub-dmz-…` → *Security rules*: `allow-internet-to-public-lb` rồi `deny-all-log`.
+![Ảnh 1.31 — 2 Network Firewall nfw-lzp-hub-dmz và nfw-lzp-hub-int](img/bc1/anh-1.31a.png){width=6.3in}
+
+![Ảnh 1.31 (tiếp)](img/bc1/anh-1.31b.png){width=6.3in}
+
+![Ảnh 1.31 (tiếp)](img/bc1/anh-1.31c.png){width=6.3in}
+
+![Ảnh 1.32 — Security rules của policy firewall INT (rule cuối deny-all-log)](img/bc1/anh-1.32.png){width=6.3in}
+
+![Ảnh 1.33 — Security rules của policy firewall DMZ](img/bc1/anh-1.33.png){width=6.3in}
 
 **Policy firewall thực tế:**
 
@@ -526,15 +536,13 @@ Console chỉ hiện danh sách route table và số rule. Bảng dưới liệt
 
 <!-- INV:ROUTES -->
 
-> **📸 Ảnh 1.35** — `vcn-lzp-hub` → *Gateways* → Internet Gateway: trường **Route table** = `rt-lzp-hub-igw-ingress`; NAT Gateway: `rt-lzp-hub-natgw-ingress`.
->
-> **📸 Ảnh 1.36** — `drg-lzp-hub` → *VCN attachments* → `vcn-lzp-hub-drg-attachment`: *VCN route table* = `rt-lzp-hub-drg-ingress`.
+![Ảnh 1.35 — Route table gắn vào Internet Gateway và NAT Gateway của hub](img/bc1/anh-1.35.png){width=6.3in}
+
+![Ảnh 1.36 — DRG attachment của hub dùng rt-lzp-hub-drg-ingress](img/bc1/anh-1.36.png){width=6.3in}
 
 ![Ảnh 1.37 — Network Visualizer: hub và 2 firewall](img/bc1/anh-1.37-network-visualizer.png){width=6.3in}
 
-> **📸 Ảnh 1.38** — Spoke `vcn-lzp-aims-prod` → *Gateways*: không có NAT Gateway, không có Internet Gateway.
->
-> **📸 Ảnh 1.39** — *Logging → Logs* → `trafficlog-nfw-lzp-hub-int`: dòng `deny-all-log` khi thử kết nối không được phép (Báo cáo 2 §2.14).
+![Ảnh 1.39 — Traffic log firewall INT: bản ghi deny-all-log](img/bc1/anh-1.39.png){width=6.3in}
 
 ---
 
@@ -594,14 +602,14 @@ Kiểm chứng: plan với file mẫu multi-OE (2 OE, 3 môi trường) cho **14
 | Ảnh | Màn hình | Đã chụp |
 |---|---|---|
 | 1.1–1.2 | Compartment gốc, bucket tfstate | ☑ |
-| 1.3–1.8 | ORM stack, jobs, logs, outputs, variables, drift | ☑ trừ 1.6 |
+| 1.3–1.8 | ORM stack, jobs, logs, outputs, variables, drift | ☑ |
 | 1.9 | Cây compartment | ☑ 1.9a, 1.9b |
-| 1.10–1.15 | Group, thành viên, policy, dynamic group | ☑ 1.10, 1.11, 1.13d, 1.14, 1.15 · ☐ 1.12 |
-| 1.16–1.21 | Hub subnet, route table, NSG, default SL, DRG, spoke | ☑ · ☐ 1.21c (platform) |
-| 1.22–1.23 | Vault, Cloud Guard target | ☑ 1.22 · ☐ 1.23 |
-| 1.24–1.28 | Terraform apply, state, OKE, 2 LB, trang web | ☐ |
-| 1.29–1.30 | Phiên Bastion, kubectl qua Bastion | ☐ |
-| 1.31–1.39 | Hub A: firewall, policy, route table, ingress RT, DRG attachment, Visualizer, spoke không NAT, log Drop | ☑ 1.34, 1.37 · ☐ còn lại |
+| 1.10–1.15 | Group, thành viên, policy, dynamic group | ☑ |
+| 1.16–1.21 | Hub subnet, route table, NSG, default SL, DRG, spoke | ☑ |
+| 1.22–1.23 | Vault, Cloud Guard target | ☑ |
+| 1.25–1.28 | State, OKE, 2 LB, trang web | ☑ · ☐ 1.28 (trang chủ AIMS) |
+| 1.29–1.30 | Phiên Bastion, kubectl qua Bastion | ☑ |
+| 1.31–1.39 | Hub A: firewall, policy, route table, ingress RT, DRG attachment, Visualizer, log Drop | ☑ |
 
 Mẹo chụp: chọn đúng **compartment** ở bộ lọc trước khi chụp; che OCID tenancy/user nếu báo cáo được chia sẻ ra ngoài. Không cần chụp chi tiết từng rule — các bảng rule đã có trong báo cáo.
 

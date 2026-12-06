@@ -115,11 +115,13 @@ OE LZ định nghĩa năm **Hub model**:
 
 **Kiểm chứng** (07/12/2026): cây compartment có 7 compartment con; 5 group, 1 dynamic group, 9 policy với số câu lệnh khớp bảng trên.
 
-> **📸 Ảnh 2.1** — *Identity & Security → Compartments* → `tndat-lz-cmp`: cây compartment (mở rộng `cmp-lzp-aims`).
->
-> **📸 Ảnh 2.2** — *Identity & Security → Policies* → `pol-tndat-lzp-aims-prod`: các câu có điều kiện `target.secret.name` và `request.principal.type = 'cluster'`.
->
-> **📸 Ảnh 2.3** — *Domains → Default → Dynamic groups* → `dg-tndat-lzp-aims-prod-instances`: matching rule.
+![Ảnh 2.1 — Cây compartment của lab](img/bc2/anh-2.1.png){width=6.3in}
+
+![Ảnh 2.2 — Policy pol-tndat-lzp-aims-prod với điều kiện target.secret.name và principal cluster](img/bc2/anh-2.2a.png){width=6.3in}
+
+![Ảnh 2.2 (tiếp)](img/bc2/anh-2.2b.png){width=6.3in}
+
+![Ảnh 2.3 — Dynamic group dg-tndat-lzp-aims-prod-instances (matching rule)](img/bc2/anh-2.3.png){width=6.3in}
 
 ## 2.2. Phân đoạn mạng: NSG, Security List, DRG
 
@@ -153,13 +155,11 @@ OE LZ định nghĩa năm **Hub model**:
 
 <!-- INV:DRG -->
 
-> **📸 Ảnh 2.4** — `vcn-lzp-aims-prod` → *Network security groups*: 4 NSG `nsg-lzp-aims-prod-{workers, app-lb, oke-api, data}`.
->
-> **📸 Ảnh 2.5** — `vcn-lzp-hub` → *Security lists* → `vcn-lzp-hub-default-sl-locked`: *Ingress rules* và *Egress rules* đều trống.
->
-> **📸 Ảnh 2.6** — `drg-lzp-hub` → *DRG route tables*: 3 bảng `drgrt-lzp-hub`, `drgrt-lzp-spoke`, `drgrt-lzp-platform`.
->
-> **📸 Ảnh 2.7** — (Tùy chọn) *Network Command Center → Network path analyzer*: nguồn một worker (10.157.5.66), đích 10.157.1.10 (platform) TCP 22 → bị firewall chặn.
+![Ảnh 2.4 — 4 NSG của vcn-lzp-aims-prod](img/bc2/anh-2.4.png){width=6.3in}
+
+![Ảnh 2.5 — Default security list của hub bị khóa (không có rule)](img/bc2/anh-2.5.png){width=6.3in}
+
+![Ảnh 2.6 — 3 DRG route table drgrt-lzp-hub, drgrt-lzp-spoke, drgrt-lzp-platform](img/bc2/anh-2.6.png){width=6.3in}
 
 ## 2.3. OCI Web Application Firewall (WAF)
 
@@ -195,15 +195,13 @@ OE LZ định nghĩa năm **Hub model**:
 
 Bài học: chỉ bật các nhóm *collaborative* thì payload đơn giản vẫn lọt (điểm chưa đủ ngưỡng), phải thêm các rule đơn 942100, 942130, 932100, 932105. Nên chạy chế độ chỉ ghi log một thời gian để tinh chỉnh false-positive, rồi mới chuyển sang chặn.
 
-> **📸 Ảnh 2.8** — *Identity & Security → Web Application Firewall → Policies* → `wafp-aims-prod`: các tab *Actions*, *Access control*, *Rate limiting*, *Protections*.
->
-> **📸 Ảnh 2.9** — *Web Application Firewall → Firewalls* → `waf-aims-prod`: enforcement point là `lb-aims-prod`.
->
-> **📸 Ảnh 2.10** — Terminal gửi các payload ở bảng trên, thấy mã 200/403/502.
->
-> **📸 Ảnh 2.11** — *Logging → Logs* → `waf-aims-prod` → *Explore log*: bản ghi có `action = block`, mở chi tiết thấy rule khớp.
->
-> **📸 Ảnh 2.12** — (Tùy chọn) Mở `https://141.147.178.109/admin/` từ mạng 4G (IP ngoài danh sách) → 403.
+![Ảnh 2.8 — WAF policy wafp-aims-prod](img/bc2/anh-2.8.png){width=6.3in}
+
+![Ảnh 2.9 — WAF waf-aims-prod gắn vào lb-aims-prod](img/bc2/anh-2.9.png){width=6.3in}
+
+![Ảnh 2.10 — Gửi payload tấn công: mã 200/403/502](img/bc2/anh-2.10.png){width=6.3in}
+
+![Ảnh 2.11 — WAF log: bản ghi action = block](img/bc2/anh-2.11.png){width=6.3in}
 
 ## 2.4. TLS trên Load Balancer
 
@@ -211,7 +209,7 @@ Bài học: chỉ bật các nhóm *collaborative* thì payload đơn giản v�
 
 **Hạn chế và khuyến nghị.** Production cần chứng chỉ do CA tin cậy cấp và quản lý vòng đời bằng **OCI Certificates**; chuyển hướng HTTP sang HTTPS; private key của chứng chỉ self-signed hiện nằm trong Terraform state (chấp nhận được cho lab, không chấp nhận cho production).
 
-> **📸 Ảnh 2.13** — `lb-aims-prod` → *Listeners* → `https`: giao thức, cổng 443, cipher suite; *Certificates*.
+![Ảnh 2.13 — Listener HTTPS 443 của lb-aims-prod](img/bc2/anh-2.13.png){width=6.3in}
 
 ## 2.5. Vault, khóa mã hóa và secret
 
@@ -231,11 +229,13 @@ Bài học: chỉ bật các nhóm *collaborative* thì payload đơn giản v�
 
 **Kiểm chứng** (07/12/2026): key HSM/AES/32 byte ENABLED, 2 secret ACTIVE; trường nội dung secret trong state của stack ứng dụng **rỗng** cho cả 2 secret; 3 block volume của PV có khóa CMK.
 
-> **📸 Ảnh 2.14** — *Vault* → `vault-tndat-lzp` → *Master encryption keys* → `key-tndat-lzp-mek`: Protection mode HSM, AES 256 bit.
->
-> **📸 Ảnh 2.15** — *Vault → Secrets* → `aims-prod-db-password` → *Versions*: *Secret generation* tự động. **Không bấm** *Show secret contents*.
->
-> **📸 Ảnh 2.16** — *Storage → Block volumes* (compartment `cmp-lzp-aims-prod-project`): 3 volume `csi-…` 50 GB, *Encryption key* = `key-tndat-lzp-mek`.
+![Ảnh 2.14 — Master key key-tndat-lzp-mek (HSM, AES-256)](img/bc2/anh-2.14.png){width=6.3in}
+
+![Ảnh 2.15 — Secret aims-prod-db-password (sinh tự động, không xem nội dung)](img/bc2/anh-2.15.png){width=6.3in}
+
+![Ảnh 2.16 — 3 block volume của PVC mã hóa bằng key-tndat-lzp-mek](img/bc2/anh-2.16a.png){width=6.3in}
+
+![Ảnh 2.16 (tiếp)](img/bc2/anh-2.16b.png){width=6.3in}
 
 ## 2.6. Security Zones
 
@@ -245,11 +245,11 @@ Bài học: chỉ bật các nhóm *collaborative* thì payload đơn giản v�
 
 **Kiểm chứng** (07/12/2026): thử tạo bucket **public** trong `cmp-lzp-security` → bị từ chối: *Forbidden — Security Zone Violation: Object Storage buckets in a security zone can't be public.*
 
-> **📸 Ảnh 2.17** — *Identity & Security → Security Zones → Overview* → `sz-tndat-lzp-security`.
->
-> **📸 Ảnh 2.18** — *Security Zones → Recipes* → `szr-tndat-lzp-security`: 7 policy.
->
-> **📸 Ảnh 2.19** — *Storage → Buckets* (compartment `cmp-lzp-security`) → *Create bucket*, rồi *Edit visibility → Public* → thông báo *Security Zone Violation*.
+![Ảnh 2.17 — Security Zone sz-tndat-lzp-security](img/bc2/anh-2.17.png){width=6.3in}
+
+![Ảnh 2.18 — Recipe szr-tndat-lzp-security (7 policy)](img/bc2/anh-2.18.png){width=6.3in}
+
+![Ảnh 2.19 — Tạo bucket public trong cmp-lzp-security bị Security Zone từ chối](img/bc2/anh-2.19.png){width=6.3in}
 
 ## 2.7. Cloud Guard
 
@@ -273,13 +273,11 @@ Bài học: chỉ bật các nhóm *collaborative* thì payload đơn giản v�
 
 Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa vào danh sách ngoại lệ (*conditional group*) của detector — đây là quy trình vận hành của SOC.
 
-> **📸 Ảnh 2.20** — *Cloud Guard → Overview*: risk score, security score, problem gần đây.
->
-> **📸 Ảnh 2.21** — *Cloud Guard → Configuration → Targets* → `cg-target-tndat-lzp`: 3 detector recipe, 1 responder recipe.
->
-> **📸 Ảnh 2.22** — *Cloud Guard → Problems*: danh sách problem; mở `LB_HAS_PUBLIC_IP` để chụp *Recommendation*.
->
-> **📸 Ảnh 2.23** — *Cloud Guard → Recipes → Detector recipes* → *OCI Configuration Detector Recipe*: danh sách detector và mức rủi ro.
+![Ảnh 2.21 — Cloud Guard target cg-target-tndat-lzp](img/bc2/anh-2.21.png){width=6.3in}
+
+![Ảnh 2.22 — Cloud Guard Problems](img/bc2/anh-2.22.png){width=6.3in}
+
+![Ảnh 2.23 — Detector recipe cấu hình của Cloud Guard](img/bc2/anh-2.23.png){width=6.3in}
 
 ## 2.8. Vulnerability Scanning Service (VSS)
 
@@ -289,11 +287,9 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 **Kiểm chứng.** Target ACTIVE. Worker mới tạo lại ngày 06/12/2026 nên kết quả quét có sau chu kỳ đầu (tối đa 24 giờ).
 
-> **📸 Ảnh 2.24** — *Scanning → Scan recipes* → `vss-recipe-tndat-lzp`.
->
-> **📸 Ảnh 2.25** — *Scanning → Targets* → `vss-target-tndat-lzp-aims-prod`.
->
-> **📸 Ảnh 2.26** — Sau 24 giờ: *Scanning → Host vulnerability reports*: 3 worker (số CVE theo mức Critical, High, Medium).
+![Ảnh 2.24 — VSS scan recipe vss-recipe-tndat-lzp](img/bc2/anh-2.24.png){width=6.3in}
+
+![Ảnh 2.25 — VSS target vss-target-tndat-lzp-aims-prod](img/bc2/anh-2.25.png){width=6.3in}
 
 ## 2.9. Bastion
 
@@ -303,11 +299,9 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 **Kiểm chứng** (07/12/2026): kubectl qua Bastion thấy 3 node Ready; SSH qua Bastion vào worker 10.157.5.66 thành công; FW-INT ghi 366 kết nối `allow-bastion-k8s-api` tcp/6443. Một phiên đã hết hạn thì tunnel không dùng được nữa (kubectl bị từ chối) cho tới khi tạo phiên mới — đúng thiết kế phiên có thời hạn.
 
-> **📸 Ảnh 2.27** — *Identity & Security → Bastion* → `bastiontndatlzp`: target subnet `sn-lzp-hub-mgmt`, CIDR allowlist (che IP), *DNS proxy: Enabled*.
->
-> **📸 Ảnh 2.28** — *Sessions*: phiên *Dynamic port forwarding*, Active, TTL.
->
-> **📸 Ảnh 2.29** — Terminal: danh sách node qua Bastion và kết quả kiểm tra IMDS trên worker (§2.10).
+![Ảnh 2.27 — Bastion bastiontndatlzp (target subnet, allowlist)](img/bc2/anh-2.27.png){width=6.3in}
+
+![Ảnh 2.28 — Phiên Bastion Dynamic port forwarding](img/bc2/anh-2.28.png){width=6.3in}
 
 ## 2.10. Hardening OKE (compute + Kubernetes)
 
@@ -329,7 +323,11 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 <!-- INV:APP -->
 
-> **📸 Ảnh 2.30** — *Developer Services → Kubernetes Clusters (OKE)* → `oke-aims-prod`: endpoint private, *Encryption: Customer-managed key*; *Node pools* → `np-aims-prod` → *Nodes*: 3 node, 3 fault domain, không có public IP.
+![Ảnh 2.30 — Cụm OKE oke-aims-prod: endpoint private, mã hóa bằng CMK, node pool](img/bc2/anh-2.30a.png){width=6.3in}
+
+![Ảnh 2.30 (tiếp)](img/bc2/anh-2.30b.png){width=6.3in}
+
+![Ảnh 2.30 (tiếp)](img/bc2/anh-2.30c.png){width=6.3in}
 
 ## 2.11. Logging, Audit, Events, Alarm, Budget
 
@@ -348,21 +346,25 @@ Log lưu 30 ngày trong Logging; audit lưu dài hạn trong bucket `bkt-tndat-l
 
 **Kiểm chứng** (07/12/2026): 22 log ACTIVE; bucket audit có các object `.log.gz` mới (16:44–17:08 UTC); 4 Events rule ACTIVE; budget 100 USD/tháng.
 
-> **📸 Ảnh 2.31** — *Logging → Log groups* → `lg-tndat-lzp-security`: 22 log.
->
-> **📸 Ảnh 2.32** — *Logging → Search*, log `flowlog-aims-prod-workers-db`, lọc `action = REJECT`.
->
-> **📸 Ảnh 2.33** — *Service Connector Hub* → `sch-tndat-lzp-audit-to-os`: nguồn Logging (_Audit), đích Object Storage, Active.
->
-> **📸 Ảnh 2.34** — *Storage → Buckets* → `bkt-tndat-lzp-audit-archive`: Encryption key = `key-tndat-lzp-mek`, Versioning Enabled, thư mục `audit/`.
->
-> **📸 Ảnh 2.35** — *Identity & Security → Audit* (compartment `tndat-lz-cmp`): một bản ghi chi tiết (che tên người dùng).
->
-> **📸 Ảnh 2.36** — *Events Service → Rules* (compartment `tndat-lz-cmp`): 4 rule; mở `evt-tndat-lzp-network-changes` chụp điều kiện và action → topic.
->
-> **📸 Ảnh 2.37** — *Monitoring → Alarm definitions*: `alarm-aims-prod-oke-node-not-ready`, `alarm-aims-prod-lb-unhealthy-backend`.
->
-> **📸 Ảnh 2.38** — *Billing & Cost Management → Budgets* → `budget-tndat-lzp`.
+![Ảnh 2.31 — Log group lg-tndat-lzp-security (22 log)](img/bc2/anh-2.31.png){width=6.3in}
+
+![Ảnh 2.32 — Flow log flowlog-aims-prod-workers-db lọc REJECT](img/bc2/anh-2.32a.png){width=6.3in}
+
+![Ảnh 2.32 (tiếp)](img/bc2/anh-2.32b.png){width=6.3in}
+
+![Ảnh 2.33 — Service Connector sch-tndat-lzp-audit-to-os](img/bc2/anh-2.33.png){width=6.3in}
+
+![Ảnh 2.34 — Bucket bkt-tndat-lzp-audit-archive (CMK, versioning, thư mục audit/)](img/bc2/anh-2.34a.png){width=6.3in}
+
+![Ảnh 2.34 (tiếp)](img/bc2/anh-2.34b.png){width=6.3in}
+
+![Ảnh 2.36 — Event rules và rule evt-tndat-lzp-network-changes](img/bc2/anh-2.36a.png){width=6.3in}
+
+![Ảnh 2.36 (tiếp)](img/bc2/anh-2.36b.png){width=6.3in}
+
+![Ảnh 2.37 — Alarm OKE node not ready và LB unhealthy backend](img/bc2/anh-2.37a.png){width=6.3in}
+
+![Ảnh 2.37 (tiếp)](img/bc2/anh-2.37b.png){width=6.3in}
 
 ## 2.12. OCI Network Firewall (Hub A)
 
@@ -422,17 +424,19 @@ Phát hiện từ `deny-all-log`: 216 kết nối bị chặn đều từ 3 work
 | Spoke → platform 10.157.1.10:22 | bị chặn | Đông–tây không có rule → `deny-all-log` |
 | Object Storage | 404 (tới được) | Đi thẳng qua Service Gateway, không qua firewall — đúng thiết kế |
 
-> **📸 Ảnh 2.39** — *Network Firewall → Firewalls* (compartment `cmp-lzp-network`): 2 firewall Active, IP, policy.
->
-> **📸 Ảnh 2.40** — *Network firewall policies* → `nfwp-lzp-hub-int-…` → *Security rules*: 5 rule, rule cuối `deny-all-log` (Drop).
->
-> **📸 Ảnh 2.41** — `nfwp-lzp-hub-dmz-…` → *Security rules*: `allow-internet-to-public-lb` (Inspect, Intrusion prevention), `deny-all-log`.
->
-> **📸 Ảnh 2.42** — *Logging → Logs* → `trafficlog-nfw-lzp-hub-int` → *Explore log*, lọc `rule = deny-all-log`: bản ghi DROP (src worker, dst 10.96.0.1:443).
->
-> **📸 Ảnh 2.43** — Log `threatlog-nfw-lzp-hub-dmz`: bản ghi `reset-both` với threat *Apache Log4j Remote Code Execution Vulnerability*, severity critical, `device_name` PA-VM.
->
-> **📸 Ảnh 2.44** — Terminal trên worker qua Bastion: IP ra = NAT hub; cổng 8080 bị chặn.
+![Ảnh 2.39 — 2 Network Firewall đang Active](img/bc2/anh-2.39a.png){width=6.3in}
+
+![Ảnh 2.39 (tiếp)](img/bc2/anh-2.39b.png){width=6.3in}
+
+![Ảnh 2.39 (tiếp)](img/bc2/anh-2.39c.png){width=6.3in}
+
+![Ảnh 2.40 — Security rules của policy firewall INT (rule cuối deny-all-log)](img/bc2/anh-2.40.png){width=6.3in}
+
+![Ảnh 2.41 — Security rules của policy firewall DMZ (Inspect + IPS)](img/bc2/anh-2.41.png){width=6.3in}
+
+![Ảnh 2.43 — Threat log firewall DMZ: chặn Log4Shell (reset-both)](img/bc2/anh-2.43.png){width=6.3in}
+
+> **📸 Ảnh 2.44** — Cửa sổ terminal trên máy anh sau khi SSH vào một worker OKE qua Bastion. Ảnh cần thấy được 4 điều: (1) tên máy `oke-…` và IP `10.157.5.x` (worker nằm trong subnet private của spoke); (2) `curl https://ifconfig.me` trả về **129.203.130.249**, đúng IP của `natgw-vcn-lzp-hub` (worker ra Internet qua firewall rồi qua NAT của hub, spoke không có NAT riêng); (3) HTTPS cổng 443 tới `ghcr.io` vẫn đi được (mã 401 là ghcr.io trả lời, tức kết nối thành công); (4) cổng 8080 tới `portquiz.net` trả về `000` và *Connection timed out*: bị rule `deny-all-log` của firewall chặn.
 
 ---
 
@@ -805,18 +809,18 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 
 | Ảnh | Nội dung | Thời điểm | Đã chụp |
 |---|---|---|---|
-| 2.1–2.3 | Compartment, policy, dynamic group | Bất kỳ | ☐ |
-| 2.4–2.7 | NSG, default SL, DRG route table, path analyzer | Bất kỳ | ☐ |
-| 2.8–2.12 | WAF policy, firewall, test, log WAF | Sau khi chạy test | ☐ |
-| 2.13 | Listener HTTPS | Bất kỳ | ☐ |
-| 2.14–2.16 | Vault key, secret, block volume CMK | Bất kỳ | ☐ |
-| 2.17–2.19 | Security Zone, recipe, test vi phạm | Bất kỳ | ☐ |
-| 2.20–2.23 | Cloud Guard overview, target, problem, recipe | Bất kỳ | ☐ |
-| 2.24–2.26 | VSS recipe, target, báo cáo | Báo cáo: sau 24 giờ | ☐ |
-| 2.27–2.29 | Bastion, phiên SOCKS, kubectl qua Bastion | Bất kỳ | ☐ |
-| 2.30 | Cụm OKE: API private, CMK, node pool 3 FD | Bất kỳ | ☐ |
-| 2.31–2.38 | Log group, flow log, SCH, bucket audit, Audit, Events, Alarm, Budget | Bất kỳ | ☐ |
-| 2.39–2.44 | Network Firewall: firewall, policy, log drop, log threat, egress | Khi firewall đang bật | ☐ |
+| 2.1–2.3 | Compartment, policy, dynamic group | Bất kỳ | ☑ |
+| 2.4–2.6 | NSG, default SL, DRG route table | Bất kỳ | ☑ |
+| 2.8–2.11 | WAF policy, firewall, test, log WAF | Sau khi chạy test | ☑ |
+| 2.13 | Listener HTTPS | Bất kỳ | ☑ |
+| 2.14–2.16 | Vault key, secret, block volume CMK | Bất kỳ | ☑ |
+| 2.17–2.19 | Security Zone, recipe, test vi phạm | Bất kỳ | ☑ |
+| 2.21–2.23 | Cloud Guard target, problem, recipe | Bất kỳ | ☑ |
+| 2.24–2.25 | VSS recipe, target | Bất kỳ | ☑ |
+| 2.27–2.28 | Bastion, phiên SOCKS | Bất kỳ | ☑ |
+| 2.30 | Cụm OKE: API private, CMK, node pool 3 FD | Bất kỳ | ☑ |
+| 2.31–2.37 | Log group, flow log, SCH, bucket audit, Events, Alarm | Bất kỳ | ☑ |
+| 2.39–2.44 | Network Firewall: firewall, policy, log threat, egress | Khi firewall đang bật | ☑ · ☐ 2.44 (egress từ worker) |
 | 2.45 | Công cụ kiểm tra CIS (tùy chọn) | Bất kỳ | ☐ |
 
 Không cần chụp chi tiết từng rule — các bảng rule đầy đủ đã có trong báo cáo. Khi chụp: chọn đúng compartment; che OCID tenancy/user, IP quản trị, email, tên người; không chụp nội dung secret.
