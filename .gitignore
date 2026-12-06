@@ -27,5 +27,13 @@ docs/architecture/.tmp-lpb/
 __pycache__/
 # sản phẩm trung gian của build báo cáo (chỉ commit .docx)
 docs/reports/build/*.full.md
-docs/reports/build/inv/
 docs/reports/build/.*.sha256
+
+# Repo chỉ giữ code, kiến thức và báo cáo — script vận hành / sinh tài liệu để ở máy, không đưa lên
+scripts/
+docs/architecture/*.py
+docs/architecture/oci-icon-lib.json
+docs/reports/*.py
+docs/reports/*.sh
+docs/reports/build/
+docs/reports/.~lock.*#

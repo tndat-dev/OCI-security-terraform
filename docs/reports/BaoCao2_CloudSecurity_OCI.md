@@ -8,7 +8,7 @@ lang: vi
 
 # Tóm tắt
 
-Báo cáo trình bày các dịch vụ bảo mật của OCI được triển khai trong Landing Zone `tndat-lz-cmp` (xem Báo cáo 1). Mỗi dịch vụ gồm: **dùng để làm gì**, **cấu hình trong lab** (bảng sinh từ cấu hình thật), **bằng chứng kiểm thử** và **hướng dẫn chụp ảnh Console**. Cuối báo cáo là mapping với ba bộ tiêu chuẩn và danh sách điểm còn thiếu (gap).
+Báo cáo trình bày các dịch vụ bảo mật của OCI được triển khai trong Landing Zone `tndat-lz-cmp` (xem Báo cáo 1). Mỗi dịch vụ gồm: **dùng để làm gì**, **cấu hình trong lab** (bảng sinh từ cấu hình thật), **bằng chứng kiểm thử** kèm ảnh chụp Console. Cuối báo cáo là mapping với ba bộ tiêu chuẩn và danh sách điểm còn thiếu (gap).
 
 | Nhóm | Dịch vụ đã triển khai | Bằng chứng chính (kiểm chứng ngày 07/12/2026) |
 |---|---|---|
@@ -111,7 +111,120 @@ OE LZ định nghĩa năm **Hub model**:
 
 **Cấu hình lab.** 5 group theo vai trò, 1 dynamic group cho worker, 9 policy gắn ở `tndat-lz-cmp`. Policy cho dịch vụ (Service Connector, VSS, OKE, Object/Block Storage) đều có điều kiện giới hạn đúng tài nguyên. Cụm OKE dùng **cluster principal** (danh tính của chính cluster) để dùng key mã hóa, cũng được giới hạn theo compartment và đúng key.
 
-<!-- INV:IAM -->
+| Group | Mô tả |
+|------------------------------|-------------------------------------|
+| grp-tndat-lzp-admins | Quản trị toàn bộ LZ tndat-lzp |
+| grp-tndat-lzp-aims-prod-admins | Quản trị workload aims-prod |
+| grp-tndat-lzp-auditors | Chỉ đọc + audit toàn LZ |
+| grp-tndat-lzp-network-admins | Quản trị mạng LZ: hub, DRG, spoke VCN |
+| grp-tndat-lzp-security-admins | Quản trị bảo mật LZ: vault, cloud guard, VSS, log |
+
+
+| Dynamic group | Matching rule |
+|--------------------------------|------------------------------------------------------------|
+| dg-tndat-lzp-aims-prod-instances | ALL {instance.compartment.id = '\<cmp-lzp-aims-prod-project>'} |
+
+
+**pol-tndat-lzp-admins** — đặt ở compartment `tndat-lz-cmp`, 1 câu. LZ admins
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow group grp-tndat-lzp-admins to manage all-resources in compartment id \<tndat-lz-cmp> |
+
+
+**pol-tndat-lzp-aims-prod** — đặt ở compartment `tndat-lz-cmp`, 23 câu. Workload aims-prod: admin group + instance principal
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow group grp-tndat-lzp-aims-prod-admins to manage all-resources in compartment id \<cmp-lzp-aims-prod-project> |
+| 2 | Allow group grp-tndat-lzp-aims-prod-admins to read virtual-network-family in compartment id \<cmp-lzp-aims-prod-network> |
+| 3 | Allow group grp-tndat-lzp-aims-prod-admins to use subnets in compartment id \<cmp-lzp-aims-prod-network> |
+| 4 | Allow group grp-tndat-lzp-aims-prod-admins to use vnics in compartment id \<cmp-lzp-aims-prod-network> |
+| 5 | Allow group grp-tndat-lzp-aims-prod-admins to use network-security-groups in compartment id \<cmp-lzp-aims-prod-network> |
+| 6 | Allow group grp-tndat-lzp-aims-prod-admins to use subnets in compartment id \<cmp-lzp-network> |
+| 7 | Allow group grp-tndat-lzp-aims-prod-admins to use network-security-groups in compartment id \<cmp-lzp-network> |
+| 8 | Allow group grp-tndat-lzp-aims-prod-admins to use vnics in compartment id \<cmp-lzp-network> |
+| 9 | Allow group grp-tndat-lzp-aims-prod-admins to manage secret-family in compartment id \<cmp-lzp-security> where target.secret.name = /aims-prod-*/ |
+| 10 | Allow group grp-tndat-lzp-aims-prod-admins to use vaults in compartment id \<cmp-lzp-security> |
+| 11 | Allow group grp-tndat-lzp-aims-prod-admins to use keys in compartment id \<cmp-lzp-security> |
+| 12 | Allow group grp-tndat-lzp-aims-prod-admins to use bastion in compartment id \<cmp-lzp-security> |
+| 13 | Allow group grp-tndat-lzp-aims-prod-admins to manage bastion-session in compartment id \<cmp-lzp-security> |
+| 14 | Allow group grp-tndat-lzp-aims-prod-admins to use log-groups in compartment id \<cmp-lzp-security> |
+| 15 | Allow group grp-tndat-lzp-aims-prod-admins to manage logs in compartment id \<cmp-lzp-security> |
+| 16 | Allow dynamic-group dg-tndat-lzp-aims-prod-instances to read secret-bundles in compartment id \<cmp-lzp-security> where target.secret.name = /aims-prod-*/ |
+| 17 | Allow any-user to manage load-balancers in compartment id \<cmp-lzp-aims-prod-project> where ALL {request.principal.type = 'cluster', request.principal.compartment.id = '\<cmp-lzp-aims-prod-project>'} |
+| 18 | Allow any-user to use virtual-network-family in compartment id \<cmp-lzp-aims-prod-network> where ALL {request.principal.type = 'cluster', request.principal.compartment.id = '\<cmp-lzp-aims-prod-project>'} |
+| 19 | Allow any-user to manage volume-family in compartment id \<cmp-lzp-aims-prod-project> where ALL {request.principal.type = 'cluster', request.principal.compartment.id = '\<cmp-lzp-aims-prod-project>'} |
+| 20 | Allow any-user to use instances in compartment id \<cmp-lzp-aims-prod-project> where ALL {request.principal.type = 'cluster', request.principal.compartment.id = '\<cmp-lzp-aims-prod-project>'} |
+| 21 | Allow any-user to use keys in compartment id \<cmp-lzp-security> where ALL {request.principal.type = 'cluster', request.principal.compartment.id = '\<cmp-lzp-aims-prod-project>', target.key.id = '\<ocid>.abxhiljrpidzfhsfsmta6brrtcuacfd5r4ppwzq3377jndbypwidvhksb5bq'} |
+| 22 | Allow any-user to use key-delegate in compartment id \<cmp-lzp-security> where ALL {request.principal.type = 'cluster', request.principal.compartment.id = '\<cmp-lzp-aims-prod-project>', target.key.id = '\<ocid>.abxhiljrpidzfhsfsmta6brrtcuacfd5r4ppwzq3377jndbypwidvhksb5bq'} |
+| 23 | Allow any-user to use key-delegate in compartment id \<cmp-lzp-security> where ALL {request.principal.type = 'nodepool', target.key.id = '\<ocid>.abxhiljrpidzfhsfsmta6brrtcuacfd5r4ppwzq3377jndbypwidvhksb5bq'} |
+
+
+**pol-tndat-lzp-auditors** — đặt ở compartment `tndat-lz-cmp`, 2 câu. Auditors (read-only)
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow group grp-tndat-lzp-auditors to read all-resources in compartment id \<tndat-lz-cmp> |
+| 2 | Allow group grp-tndat-lzp-auditors to read audit-events in compartment id \<tndat-lz-cmp> |
+
+
+**pol-tndat-lzp-kms-services** — đặt ở compartment `tndat-lz-cmp`, 2 câu. Cho phép dịch vụ OCI dùng Master Encryption Key của LZ
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow service objectstorage-ap-tokyo-1 to use keys in compartment id \<cmp-lzp-security> |
+| 2 | Allow service blockstorage to use keys in compartment id \<cmp-lzp-security> |
+
+
+**pol-tndat-lzp-network-admins** — đặt ở compartment `tndat-lz-cmp`, 6 câu. Network admins
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow group grp-tndat-lzp-network-admins to manage virtual-network-family in compartment id \<cmp-lzp-network> |
+| 2 | Allow group grp-tndat-lzp-network-admins to manage load-balancers in compartment id \<cmp-lzp-network> |
+| 3 | Allow group grp-tndat-lzp-network-admins to manage network-firewall-family in compartment id \<cmp-lzp-network> |
+| 4 | Allow group grp-tndat-lzp-network-admins to read all-resources in compartment id \<tndat-lz-cmp> |
+| 5 | Allow group grp-tndat-lzp-network-admins to manage virtual-network-family in compartment id \<cmp-lzp-aims-prod-network> |
+| 6 | Allow group grp-tndat-lzp-network-admins to manage virtual-network-family in compartment id \<cmp-lzp-platform> |
+
+
+**pol-tndat-lzp-oke-service** — đặt ở compartment `tndat-lz-cmp`, 2 câu. OKE service uses LZ master key
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow service oke to use keys in compartment id \<cmp-lzp-security> where target.key.id = '\<ocid>.abxhiljrpidzfhsfsmta6brrtcuacfd5r4ppwzq3377jndbypwidvhksb5bq' |
+| 2 | Allow service oke to use key-delegate in compartment id \<cmp-lzp-security> where target.key.id = '\<ocid>.abxhiljrpidzfhsfsmta6brrtcuacfd5r4ppwzq3377jndbypwidvhksb5bq' |
+
+
+**pol-tndat-lzp-sch-audit** — đặt ở compartment `tndat-lz-cmp`, 2 câu. Cho phép Service Connector ghi audit log vào bucket lưu trữ
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow any-user to manage objects in compartment id \<cmp-lzp-security> where all {request.principal.type='serviceconnector', target.bucket.name='bkt-tndat-lzp-audit-archive', request.principal.compartment.id='\<cmp-lzp-security>'} |
+| 2 | Allow any-user to read buckets in compartment id \<cmp-lzp-security> where all {request.principal.type='serviceconnector', request.principal.compartment.id='\<cmp-lzp-security>'} |
+
+
+**pol-tndat-lzp-security-admins** — đặt ở compartment `tndat-lz-cmp`, 6 câu. Security admins
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow group grp-tndat-lzp-security-admins to manage all-resources in compartment id \<cmp-lzp-security> |
+| 2 | Allow group grp-tndat-lzp-security-admins to read all-resources in compartment id \<tndat-lz-cmp> |
+| 3 | Allow group grp-tndat-lzp-security-admins to manage cloud-guard-family in compartment id \<tndat-lz-cmp> |
+| 4 | Allow group grp-tndat-lzp-security-admins to manage vss-family in compartment id \<tndat-lz-cmp> |
+| 5 | Allow group grp-tndat-lzp-security-admins to manage cloudevents-rules in compartment id \<tndat-lz-cmp> |
+| 6 | Allow group grp-tndat-lzp-security-admins to read audit-events in compartment id \<tndat-lz-cmp> |
+
+
+**pol-tndat-lzp-vss-service** — đặt ở compartment `tndat-lz-cmp`, 4 câu. Quyền cho Vulnerability Scanning Service quét compute trong LZ
+
+| # | Câu lệnh |
+|---|------------------------------------------------------------|
+| 1 | Allow service vulnerability-scanning-service to manage instances in compartment id \<cmp-lzp-aims-prod-project> |
+| 2 | Allow service vulnerability-scanning-service to read compartments in compartment id \<cmp-lzp-aims-prod-project> |
+| 3 | Allow service vulnerability-scanning-service to read vnics in compartment id \<cmp-lzp-aims-prod-project> |
+| 4 | Allow service vulnerability-scanning-service to read vnic-attachments in compartment id \<cmp-lzp-aims-prod-project> |
 
 **Kiểm chứng** (07/12/2026): cây compartment có 7 compartment con; 5 group, 1 dynamic group, 9 policy với số câu lệnh khớp bảng trên.
 
@@ -145,15 +258,214 @@ OE LZ định nghĩa năm **Hub model**:
 
 **NSG — toàn bộ rule:**
 
-<!-- INV:NSGS -->
+**nsg-lzp-hub-public-lb** — VCN `vcn-lzp-hub`, 3 rule
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Mục đích |
+|-----|-------------------------|----|----|-----------------|
+| Vào | 0.0.0.0/0 (mọi nơi) | TCP | 80 | HTTP từ Internet |
+| Vào | 0.0.0.0/0 (mọi nơi) | TCP | 443 | HTTPS từ Internet |
+| Ra | 10.157.6.0/26 (sn-lzp-aims-prod-app-lb) | TCP | 80 | Public LB -> Private LB aims-prod |
+
+
+**nsg-lzp-aims-prod-app-lb** — VCN `vcn-lzp-aims-prod`, 3 rule
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Mục đích |
+|-----|-------------------------------------------|----|-----------|-----------------------|
+| Vào | 10.157.0.32/27 (sn-lzp-hub-public-lb) | TCP | 80 | Public LB (hub) -> Private LB |
+| Ra | 10.157.4.0/23 (sn-lzp-aims-prod-workers-db) | TCP | 10256 | Health check kube-proxy |
+| Ra | 10.157.4.0/23 (sn-lzp-aims-prod-workers-db) | TCP | 30000–32767 | Private LB -> NodePort |
+
+
+**nsg-lzp-aims-prod-data** — VCN `vcn-lzp-aims-prod`, 1 rule
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Mục đích |
+|-----|-----------------------------|----|----|----------------------|
+| Vào | NSG nsg-lzp-aims-prod-workers | TCP | 5432 | Chỉ worker được vào DB |
+
+
+**nsg-lzp-aims-prod-oke-api** — VCN `vcn-lzp-aims-prod`, 7 rule
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Mục đích |
+|-----|--------------------------------|----|-------------|------------------------------------|
+| Vào | 10.157.0.96/27 (sn-lzp-hub-mgmt) | TCP | 6443 | Bastion (hub mgmt) -> Kubernetes API |
+| Vào | NSG nsg-lzp-aims-prod-workers | ICMP | type 3 code 4 | Path MTU discovery |
+| Vào | NSG nsg-lzp-aims-prod-workers | TCP | 6443 | Worker -> Kubernetes API |
+| Vào | NSG nsg-lzp-aims-prod-workers | TCP | 12250 | Worker -> control plane (12250) |
+| Ra | Oracle Services Network (mọi dịch vụ OCI) | TCP | Tất cả | Control plane -> dịch vụ OKE (OSN) |
+| Ra | NSG nsg-lzp-aims-prod-workers | TCP | Tất cả | Control plane -> worker (kubelet...) |
+| Ra | NSG nsg-lzp-aims-prod-workers | ICMP | type 3 code 4 | Path MTU discovery |
+
+
+**nsg-lzp-aims-prod-workers** — VCN `vcn-lzp-aims-prod`, 15 rule
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Mục đích |
+|-----|---------------------------------------|------|-----------|--------------------------------------|
+| Vào | NSG nsg-lzp-aims-prod-oke-api | TCP | Tất cả | Control plane -> worker |
+| Vào | NSG nsg-lzp-aims-prod-workers | Tất cả | Tất cả | Node \<-> node, pod \<-> pod (flannel VXLAN) |
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Path MTU discovery |
+| Vào | 10.157.6.0/26 (sn-lzp-aims-prod-app-lb) | TCP | 30000–32767 | Private LB -> NodePort |
+| Vào | 10.157.6.0/26 (sn-lzp-aims-prod-app-lb) | TCP | 10256 | Private LB health check (kube-proxy) |
+| Vào | 10.157.0.96/27 (sn-lzp-hub-mgmt) | TCP | 22 | SSH qua Bastion |
+| Ra | 0.0.0.0/0 (mọi nơi) | TCP | 80 | HTTP (package mirror) |
+| Ra | 169.254.0.0/16 | Tất cả | Tất cả | Metadata, DNS, NTP, iSCSI block volume |
+| Ra | NSG nsg-lzp-aims-prod-workers | Tất cả | Tất cả | Node \<-> node, pod \<-> pod |
+| Ra | Oracle Services Network (mọi dịch vụ OCI) | TCP | Tất cả | OCIR, Object Storage, OKE (OSN) |
+| Ra | NSG nsg-lzp-aims-prod-oke-api | ICMP | type 3 code 4 | Path MTU discovery |
+| Ra | 0.0.0.0/0 (mọi nơi) | TCP | 443 | Pull image HTTPS (qua FW-INT khi Hub A) |
+| Ra | NSG nsg-lzp-aims-prod-data | TCP | 5432 | Worker -> DB managed (data-svc) |
+| Ra | NSG nsg-lzp-aims-prod-oke-api | TCP | 6443 | Worker -> Kubernetes API |
+| Ra | NSG nsg-lzp-aims-prod-oke-api | TCP | 12250 | Worker -> control plane (12250) |
 
 **Security list — toàn bộ rule:**
 
-<!-- INV:SECLISTS -->
+| VCN | Security list | Số rule vào | Số rule ra | Gắn vào subnet |
+|-----------------|-----------------------------------|-----|-----|------------------------------|
+| vcn-lzp-hub | sl-lzp-hub-base | 2 | 0 | sn-lzp-hub-public-lb |
+| vcn-lzp-hub | sl-lzp-hub-dns | 8 | 2 | sn-lzp-hub-dns |
+| vcn-lzp-hub | sl-lzp-hub-fw-dmz | 5 | 1 | sn-lzp-hub-fw-dmz |
+| vcn-lzp-hub | sl-lzp-hub-fw-int | 5 | 1 | sn-lzp-hub-fw-int |
+| vcn-lzp-hub | sl-lzp-hub-mgmt | 2 | 2 | sn-lzp-hub-mgmt |
+| vcn-lzp-hub | sl-lzp-hub-monitoring | 2 | 2 | sn-lzp-hub-monitoring |
+| vcn-lzp-hub | vcn-lzp-hub-default-sl-locked | 0 | 0 | — |
+| vcn-lzp-platform | sl-lzp-platform-base | 3 | 2 | sn-lzp-platform-observability, sn-lzp-platform-shared-svc, sn-lzp-platform-cicd, sn-lzp-platform-mgmt |
+| vcn-lzp-platform | vcn-lzp-platform-default-sl-locked | 0 | 0 | — |
+| vcn-lzp-aims-prod | sl-lzp-aims-prod-base | 2 | 0 | sn-lzp-aims-prod-app-lb, sn-lzp-aims-prod-workers-db, sn-lzp-aims-prod-oke-api, sn-lzp-aims-prod-data-svc |
+| vcn-lzp-aims-prod | vcn-lzp-aims-prod-default-sl-locked | 0 | 0 | — |
+
+
+**sl-lzp-hub-base** — VCN `vcn-lzp-hub`
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Kiểu | Mục đích |
+|-----|----------|----|------|--------|------------------|
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Stateful | Path MTU discovery |
+| Vào | 10.0.0.0/8 | ICMP | type 3 | Stateful | Destination unreachable (nội bộ) |
+
+
+**sl-lzp-hub-dns** — VCN `vcn-lzp-hub`
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Kiểu | Mục đích |
+|-----|---------------------------------|----|------|--------|--------------------------------|
+| Vào | 10.157.4.0/22 (vcn-lzp-aims-prod) | TCP | 53 | Stateful | DNS query (TCP) từ aims-prod |
+| Vào | 10.157.4.0/22 (vcn-lzp-aims-prod) | UDP | 53 | Stateful | DNS query từ aims-prod |
+| Vào | 10.157.0.0/24 (vcn-lzp-hub) | UDP | 53 | Stateful | DNS query từ hub |
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Stateful | Path MTU discovery |
+| Vào | 10.157.0.0/24 (vcn-lzp-hub) | TCP | 53 | Stateful | DNS query (TCP) từ hub |
+| Vào | 10.157.1.0/24 (vcn-lzp-platform) | UDP | 53 | Stateful | DNS query từ platform |
+| Vào | 10.157.1.0/24 (vcn-lzp-platform) | TCP | 53 | Stateful | DNS query (TCP) từ platform |
+| Vào | 10.0.0.0/8 | ICMP | type 3 | Stateful | Destination unreachable (nội bộ) |
+| Ra | 10.0.0.0/8 | UDP | 53 | Stateful | Forward DNS nội bộ / on-prem |
+| Ra | 10.0.0.0/8 | TCP | 53 | Stateful | Forward DNS nội bộ / on-prem (TCP) |
+
+
+**sl-lzp-hub-fw-dmz** — VCN `vcn-lzp-hub`
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Kiểu | Mục đích |
+|-----|----------------------|------|------|--------|---------------------------------|
+| Vào | 0.0.0.0/0 (mọi nơi) | TCP | 80 | Stateful | Internet -> LB (HTTP) qua FW-DMZ |
+| Vào | 10.157.0.32/27 (sn-lzp-hub-public-lb) | Tất cả | Tất cả | Stateful | LB -> Internet (return) qua FW-DMZ |
+| Vào | 0.0.0.0/0 (mọi nơi) | TCP | 443 | Stateful | Internet -> LB (HTTPS) qua FW-DMZ |
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Stateful | Path MTU discovery |
+| Vào | 10.0.0.0/8 | ICMP | type 3 | Stateful | Destination unreachable (nội bộ) |
+| Ra | 0.0.0.0/0 (mọi nơi) | Tất cả | Tất cả | Stateful | FW-DMZ chuyển tiếp |
+
+
+**sl-lzp-hub-fw-int** — VCN `vcn-lzp-hub`
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Kiểu | Mục đích |
+|-----|--------------------------------|------|------|--------|-------------------|
+| Vào | 10.157.0.0/24 (vcn-lzp-hub) | Tất cả | Tất cả | Stateful | Hub -> FW-INT |
+| Vào | 10.157.4.0/22 (vcn-lzp-aims-prod) | Tất cả | Tất cả | Stateful | aims-prod -> FW-INT |
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Stateful | Path MTU discovery |
+| Vào | 10.157.1.0/24 (vcn-lzp-platform) | Tất cả | Tất cả | Stateful | platform -> FW-INT |
+| Vào | 10.0.0.0/8 | ICMP | type 3 | Stateful | Destination unreachable (nội bộ) |
+| Ra | 0.0.0.0/0 (mọi nơi) | Tất cả | Tất cả | Stateful | FW-INT chuyển tiếp |
+
+
+**sl-lzp-hub-mgmt** — VCN `vcn-lzp-hub`
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Kiểu | Mục đích |
+|-----|-----------------------------------------|----|------|--------|--------------------------------|
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Stateful | Path MTU discovery |
+| Vào | 10.0.0.0/8 | ICMP | type 3 | Stateful | Destination unreachable (nội bộ) |
+| Ra | 10.157.4.0/23 (sn-lzp-aims-prod-workers-db) | TCP | 22 | Stateful | Bastion -> SSH worker node |
+| Ra | 10.157.6.64/28 (sn-lzp-aims-prod-oke-api) | TCP | 6443 | Stateful | Bastion -> Kubernetes API (kubectl) |
+
+
+**sl-lzp-hub-monitoring** — VCN `vcn-lzp-hub`
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Kiểu | Mục đích |
+|-----|-------------------|----|------|--------|------------------------------------|
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Stateful | Path MTU discovery |
+| Vào | 10.0.0.0/8 | ICMP | type 3 | Stateful | Destination unreachable (nội bộ) |
+| Ra | Oracle Services Network (mọi dịch vụ OCI) | TCP | Tất cả | Stateful | Monitoring/Logging Analytics qua SGW |
+| Ra | 0.0.0.0/0 (mọi nơi) | TCP | 443 | Stateful | HTTPS ra ngoài (qua FW-INT khi Hub A) |
+
+
+**vcn-lzp-hub-default-sl-locked** — VCN `vcn-lzp-hub`
+
+Không có rule nào: chặn toàn bộ (default security list bị khóa trống theo CIS 2.5; subnet dùng SL riêng hoặc NSG).
+
+
+**sl-lzp-platform-base** — VCN `vcn-lzp-platform`
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Kiểu | Mục đích |
+|-----|--------------------------------|----|------|--------|--------------------------------|
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Stateful | Path MTU discovery |
+| Vào | 10.157.0.96/27 (sn-lzp-hub-mgmt) | TCP | 22 | Stateful | SSH qua Bastion |
+| Vào | 10.0.0.0/8 | ICMP | type 3 | Stateful | Destination unreachable (nội bộ) |
+| Ra | 0.0.0.0/0 (mọi nơi) | TCP | 443 | Stateful | HTTPS ra ngoài (qua FW-INT khi Hub A) |
+| Ra | Oracle Services Network (mọi dịch vụ OCI) | TCP | Tất cả | Stateful | Oracle Services Network |
+
+
+**vcn-lzp-platform-default-sl-locked** — VCN `vcn-lzp-platform`
+
+Không có rule nào: chặn toàn bộ (default security list bị khóa trống theo CIS 2.5; subnet dùng SL riêng hoặc NSG).
+
+
+**sl-lzp-aims-prod-base** — VCN `vcn-lzp-aims-prod`
+
+| Chiều | Nguồn / Đích | Giao thức | Cổng đích | Kiểu | Mục đích |
+|-----|----------|----|------|--------|------------------|
+| Vào | 0.0.0.0/0 (mọi nơi) | ICMP | type 3 code 4 | Stateful | Path MTU discovery |
+| Vào | 10.0.0.0/8 | ICMP | type 3 | Stateful | Destination unreachable (nội bộ) |
+
+
+**vcn-lzp-aims-prod-default-sl-locked** — VCN `vcn-lzp-aims-prod`
+
+Không có rule nào: chặn toàn bộ (default security list bị khóa trống theo CIS 2.5; subnet dùng SL riêng hoặc NSG).
 
 **DRG attachment và DRG route table:**
 
-<!-- INV:DRG -->
+| DRG attachment | VCN | DRG route table (định tuyến khi traffic RA khỏi attachment này) | VCN ingress route table |
+|--------------------------------|-----------------|-------------------------------|----------------------|
+| vcn-lzp-aims-prod-drg-attachment | vcn-lzp-aims-prod | drgrt-lzp-spoke | — |
+| vcn-lzp-hub-drg-attachment | vcn-lzp-hub | drgrt-lzp-hub | rt-lzp-hub-drg-ingress |
+| vcn-lzp-platform-drg-attachment | vcn-lzp-platform | drgrt-lzp-platform | — |
+
+
+Ngoài 3 bảng của lab, DRG còn 2 bảng OCI tự tạo (Autogenerated Drg Route Table for VCN attachments; Autogenerated Drg Route Table for RPC, VC, and IPSec attachments) dùng import động; lab **không gắn** chúng vào attachment nào nên không ảnh hưởng định tuyến.
+
+
+**drgrt-lzp-hub** — import động: Không (chỉ route tĩnh)
+
+| # | Đích | Next hop (attachment) | Loại |
+|---|--------------------------------|--------------------------------|------|
+| 1 | 10.157.1.0/24 (vcn-lzp-platform) | vcn-lzp-platform-drg-attachment | STATIC |
+| 2 | 10.157.4.0/22 (vcn-lzp-aims-prod) | vcn-lzp-aims-prod-drg-attachment | STATIC |
+
+
+**drgrt-lzp-platform** — import động: Không (chỉ route tĩnh)
+
+| # | Đích | Next hop (attachment) | Loại |
+|---|-------------------|--------------------------|------|
+| 1 | 0.0.0.0/0 (mọi nơi) | vcn-lzp-hub-drg-attachment | STATIC |
+
+
+**drgrt-lzp-spoke** — import động: Không (chỉ route tĩnh)
+
+| # | Đích | Next hop (attachment) | Loại |
+|---|-------------------|--------------------------|------|
+| 1 | 0.0.0.0/0 (mọi nơi) | vcn-lzp-hub-drg-attachment | STATIC |
 
 ![Ảnh 2.4 — 4 NSG của vcn-lzp-aims-prod](img/bc2/anh-2.4.png){width=6.3in}
 
@@ -321,7 +633,63 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 **Cấu hình thực tế của cụm, node pool, load balancer và WAF:**
 
-<!-- INV:APP -->
+| Thuộc tính cụm OKE | Giá trị |
+|------------------------|------------------------------------------|
+| Tên | oke-aims-prod |
+| Kubernetes | v1.36.4 |
+| Loại | BASIC_CLUSTER |
+| API endpoint | private 10.157.6.78:6443, public IP: không |
+| Subnet API / NSG | sn-lzp-aims-prod-oke-api / nsg-lzp-aims-prod-oke-api |
+| Mã hóa Kubernetes secret | key-tndat-lzp-mek |
+| CNI | FLANNEL_OVERLAY |
+| Subnet cho Service LoadBalancer | sn-lzp-aims-prod-app-lb |
+
+
+| Thuộc tính node pool | Giá trị |
+|---------------|-------------------------------------------------------|
+| Tên | np-aims-prod |
+| Shape | VM.Standard.E4.Flex 2.0 OCPU / 16.0 GB |
+| Số node | 3 — 10.157.5.66 (FAULT-DOMAIN-1, ACTIVE), 10.157.5.73 (FAULT-DOMAIN-2, ACTIVE), 10.157.4.34 (FAULT-DOMAIN-3, ACTIVE) |
+| Subnet / NSG | sn-lzp-aims-prod-workers-db / nsg-lzp-aims-prod-workers |
+| Boot volume CMK | key-tndat-lzp-mek |
+| Mã hóa in-transit PV | có |
+| IMDSv1 | tắt |
+
+
+**Load balancer 36e87eaa-111a-48fb-8441-630de1e7ad91 (Private LB do OKE tự tạo cho Service ingress-nginx, tên là UID của Service)** — 10.157.6.30 (private); subnet sn-lzp-aims-prod-app-lb; NSG nsg-lzp-aims-prod-app-lb
+
+| Listener | Giao thức / cổng | Backend set | TLS |
+|--------|--------|-------|---|
+| TCP-443 | TCP 443 | TCP-443 | — |
+| TCP-80 | TCP 80 | TCP-80 | — |
+
+
+| Backend set | Cân bằng | Backend | Health check |
+|-------|-----------|-------------------------------------------------------|-------------------|
+| TCP-443 | ROUND_ROBIN | 10.157.5.73:32443, 10.157.4.34:32443, 10.157.5.66:32443 | HTTP 10256 /healthz |
+| TCP-80 | ROUND_ROBIN | 10.157.5.73:32080, 10.157.5.66:32080, 10.157.4.34:32080 | HTTP 10256 /healthz |
+
+
+**Load balancer lb-aims-prod** — 141.147.178.109 (public); subnet sn-lzp-hub-public-lb; NSG nsg-lzp-hub-public-lb
+
+| Listener | Giao thức / cổng | Backend set | TLS |
+|--------|--------|-------|------------------------------|
+| http | HTTP 80 | bs-app | — |
+| https | HTTP 443 | bs-app | TLSv1.2 oci-modern-ssl-cipher-suite-v1 |
+
+
+| Backend set | Cân bằng | Backend | Health check |
+|-------|-----------|--------------|--------------------|
+| bs-app | ROUND_ROBIN | 10.157.6.30:80 | HTTP 80 /api/health/ |
+
+
+**WAF waf-aims-prod** — gắn vào lb-aims-prod, policy wafp-aims-prod
+
+| Loại | Rule | Điều kiện | Hành động |
+|--------------|---------------------|------------------------------------------------------------|---------|
+| Access control | admin-admin-allowlist | i_starts_with(http.request.url.path, '/admin') && !address_in(connection.source.address, ['\<admin-ip>/32']) | block-403 |
+| Rate limit | per-ip-limit | > 300 request / 60 s mỗi IP | rate-429 |
+| Protection (OWASP) | owasp-core | capability 9420000 SQL injection (collaborative); 9410000 XSS (collaborative); 9300000 Local file inclusion (collaborative); 9320000 Unix RCE (collaborative); 942100 SQLi libinjection; 942130 SQLi tautology; 932100 Unix command injection; 932105 Unix command injection; 913100 User-Agent của công cụ quét; 202555182 React/Next RSC (CVE-2025-55182) | block-403 |
 
 ![Ảnh 2.30 — Cụm OKE oke-aims-prod: endpoint private, mã hóa bằng CMK, node pool](img/bc2/anh-2.30a.png){width=6.3in}
 
@@ -340,7 +708,83 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 **Cấu hình lab** (vault, Cloud Guard, Security Zone, VSS, Bastion, Service Connector, Events, topic, alarm, budget, bucket và **22 log**):
 
-<!-- INV:SECSVC -->
+| Loại | Tên | Cấu hình chính | Compartment / vault |
+|-------------------|------------------------------------|----------------------------------------------|-------------------------|
+| Vault | vault-tndat-lzp | DEFAULT, ACTIVE | cmp-lzp-security |
+| Master encryption key | key-tndat-lzp-mek | AES, HSM, ENABLED | vault-tndat-lzp |
+| Secret | aims-prod-django-secret-key | ACTIVE (giá trị do Vault tự sinh, không in ra) | cmp-lzp-security |
+| Secret | aims-prod-db-password | ACTIVE (giá trị do Vault tự sinh, không in ra) | cmp-lzp-security |
+| Cloud Guard target | cg-target-tndat-lzp | phạm vi tndat-lz-cmp, 4 recipe | tndat-lz-cmp |
+| Cloud Guard target | sz-tndat-lzp-security | OCI tự tạo khi bật Security Zone trên compartment này | cmp-lzp-security |
+| Security Zone | sz-tndat-lzp-security | recipe szr-tndat-lzp-security | cmp-lzp-security |
+| VSS host scan target | vss-target-tndat-lzp-aims-prod | ACTIVE | cmp-lzp-security |
+| VSS host scan recipe | vss-recipe-tndat-lzp | ACTIVE | cmp-lzp-security |
+| Bastion | bastiontndatlzp | STANDARD, subnet sn-lzp-hub-mgmt, CIDR client được phép \<admin-ip>/32, DNS proxy ENABLED | cmp-lzp-security |
+| Service Connector | sch-tndat-lzp-audit-to-os | ACTIVE | cmp-lzp-security |
+| Events rule | evt-tndat-lzp-vault-key-changes | bật | tndat-lz-cmp |
+| Events rule | evt-tndat-lzp-iam-changes | bật | tndat-lz-cmp |
+| Events rule | evt-tndat-lzp-network-changes | bật | tndat-lz-cmp |
+| Events rule | evt-tndat-lzp-cloudguard-problems | bật | tndat-lz-cmp |
+| Notifications topic | topic-tndat-lzp-security | ACTIVE | cmp-lzp-security |
+| Alarm | alarm-aims-prod-oke-node-not-ready | oci_oke, CRITICAL | cmp-lzp-aims-prod-project |
+| Alarm | alarm-aims-prod-lb-unhealthy-backend | oci_lbaas, CRITICAL | cmp-lzp-aims-prod-project |
+| Budget | budget-tndat-lzp | 100.0 MONTHLY, 2 alert rule | tenancy |
+| Bucket | tndat-lz-tfstate | — | tndat-lz-cmp |
+| Bucket | bkt-tndat-lzp-audit-archive | — | cmp-lzp-security |
+
+
+**Recipe szr-tndat-lzp-security** — 7 security zone policy (thao tác vi phạm bị **từ chối ngay**):
+
+| # | Policy |
+|---|------------------------------------------------------------|
+| 1 | deny bucket_in_security_zone_move_to_compartment_not_in_security_zone |
+| 2 | deny buckets_without_vault_key |
+| 3 | deny db_instance_public_access |
+| 4 | deny internet_gateway |
+| 5 | deny public_buckets |
+| 6 | deny public_load_balancer |
+| 7 | deny public_subnets |
+
+
+**Events rule** (gửi tới topic khi có thay đổi nhạy cảm):
+
+| Rule | Điều kiện (loại sự kiện) |
+|---------------------------------|------------------------------------------------------------|
+| evt-tndat-lzp-vault-key-changes | com.oraclecloud.kms.disablekey, com.oraclecloud.kms.schedulekeydeletion, com.oraclecloud.kms.schedulevaultdeletion |
+| evt-tndat-lzp-iam-changes | com.oraclecloud.identitycontrolplane.createpolicy, com.oraclecloud.identitycontrolplane.updatepolicy, com.oraclecloud.identitycontrolplane.deletepolicy, com.oraclecloud.identitycontrolplane.createcompartment, com.oraclecloud.identitycontrolplane.updatecompartment, com.oraclecloud.identitycontrolplane.deletecompartment |
+| evt-tndat-lzp-network-changes | com.oraclecloud.virtualnetwork.createinternetgateway, com.oraclecloud.virtualnetwork.deleteinternetgateway, com.oraclecloud.virtualnetwork.updateroutetable, com.oraclecloud.virtualnetwork.updatesecuritylist, com.oraclecloud.virtualnetwork.updatenetworksecuritygroupsecurityrules, com.oraclecloud.virtualnetwork.addnetworksecuritygroupsecurityrules, com.oraclecloud.virtualnetwork.removenetworksecuritygroupsecurityrules, com.oraclecloud.virtualnetwork.createdrgattachment, com.oraclecloud.virtualnetwork.deletedrgattachment |
+| evt-tndat-lzp-cloudguard-problems | com.oraclecloud.cloudguard.problemdetected, com.oraclecloud.cloudguard.problemthresholdreached, com.oraclecloud.cloudguard.problemremediated |
+
+
+**Log** (log group `lg-tndat-lzp-security`):
+
+| Log | Loại | Dịch vụ / loại log | Tài nguyên nguồn | Lưu |
+|-----------------------------------|-------|------------------------------|-----------------------------|-------|
+| flowlog-aims-prod-app-lb | SERVICE | flowlogs / all | sn-lzp-aims-prod-app-lb | 30 ngày |
+| flowlog-aims-prod-data-svc | SERVICE | flowlogs / all | sn-lzp-aims-prod-data-svc | 30 ngày |
+| flowlog-aims-prod-oke-api | SERVICE | flowlogs / all | sn-lzp-aims-prod-oke-api | 30 ngày |
+| flowlog-aims-prod-workers-db | SERVICE | flowlogs / all | sn-lzp-aims-prod-workers-db | 30 ngày |
+| flowlog-hub-dns | SERVICE | flowlogs / all | sn-lzp-hub-dns | 30 ngày |
+| flowlog-hub-fw-dmz | SERVICE | flowlogs / all | sn-lzp-hub-fw-dmz | 30 ngày |
+| flowlog-hub-fw-int | SERVICE | flowlogs / all | sn-lzp-hub-fw-int | 30 ngày |
+| flowlog-hub-mgmt | SERVICE | flowlogs / all | sn-lzp-hub-mgmt | 30 ngày |
+| flowlog-hub-monitoring | SERVICE | flowlogs / all | sn-lzp-hub-monitoring | 30 ngày |
+| flowlog-hub-public-lb | SERVICE | flowlogs / all | sn-lzp-hub-public-lb | 30 ngày |
+| flowlog-platform-cicd | SERVICE | flowlogs / all | sn-lzp-platform-cicd | 30 ngày |
+| flowlog-platform-mgmt | SERVICE | flowlogs / all | sn-lzp-platform-mgmt | 30 ngày |
+| flowlog-platform-observability | SERVICE | flowlogs / all | sn-lzp-platform-observability | 30 ngày |
+| flowlog-platform-shared-svc | SERVICE | flowlogs / all | sn-lzp-platform-shared-svc | 30 ngày |
+| lb-access-aims-prod | SERVICE | loadbalancer / access | lb-aims-prod | 30 ngày |
+| lb-error-aims-prod | SERVICE | loadbalancer / error | lb-aims-prod | 30 ngày |
+| oslog-tndat-lzp-audit-archive-write | SERVICE | objectstorage / write | — | 30 ngày |
+| threatlog-nfw-lzp-hub-dmz | SERVICE | ocinetworkfirewall / threatlog | nfw-lzp-hub-dmz | 30 ngày |
+| threatlog-nfw-lzp-hub-int | SERVICE | ocinetworkfirewall / threatlog | nfw-lzp-hub-int | 30 ngày |
+| trafficlog-nfw-lzp-hub-dmz | SERVICE | ocinetworkfirewall / trafficlog | nfw-lzp-hub-dmz | 30 ngày |
+| trafficlog-nfw-lzp-hub-int | SERVICE | ocinetworkfirewall / trafficlog | nfw-lzp-hub-int | 30 ngày |
+| waf-aims-prod | SERVICE | waf / all | waf-aims-prod | 30 ngày |
+
+
+**sch-tndat-lzp-audit-to-os**: nguồn `logging` (tndat-lz-cmp/_Audit_Include_Subcompartment) → đích `objectStorage` bucket `bkt-tndat-lzp-audit-archive`.
 
 Log lưu 30 ngày trong Logging; audit lưu dài hạn trong bucket `bkt-tndat-lzp-audit-archive` (private, versioning, CMK, có write log). Topic chưa có subscription email (thêm qua biến `notification_emails`).
 
@@ -385,11 +829,182 @@ So với WAF: WAF chỉ bảo vệ HTTP/HTTPS ở Load Balancer; Network Firewal
 
 **Cấu hình thực tế** (2 firewall, address list, service, rule theo thứ tự đánh giá):
 
-<!-- INV:NFW -->
+| Firewall | IP | Subnet | Policy đang gắn | Trạng thái |
+|---------------|-----------|-----------------|------------------------|------|
+| nfw-lzp-hub-dmz | 10.157.0.10 | sn-lzp-hub-fw-dmz | nfwp-lzp-hub-dmz-ae1ca4e | ACTIVE |
+| nfw-lzp-hub-int | 10.157.0.74 | sn-lzp-hub-fw-int | nfwp-lzp-hub-int-645015b | ACTIVE |
+
+
+**Policy nfwp-lzp-hub-dmz-ae1ca4e**
+
+*Address list*
+
+| Tên | Địa chỉ |
+|---------|-------------------------------------|
+| public-lb | 10.157.0.32/27 (sn-lzp-hub-public-lb) |
+
+
+*Service và service list*
+
+| Service | Giao thức | Cổng |
+|-------|----|----|
+| https | TCP | 443 |
+| http | TCP | 80 |
+
+| Service list | Gồm service |
+|-------|-----------|
+| web | http, https |
+
+
+*Security rule (theo thứ tự đánh giá; khớp rule đầu tiên thì dừng)*
+
+| # | Rule | Nguồn | Đích | Service | Hành động | Mục đích |
+|---|---------------------------|-----|---------|-------|----------|--------------------------------------------|
+| 1 | allow-internet-to-public-lb | Any | public-lb | web | INSPECT (IPS) | Only HTTP/HTTPS to Public LB, IPS inspection |
+| 2 | deny-all-log | Any | Any | Any | DROP + log | Explicit deny at the end, logged in traffic log |
+
+
+**Policy nfwp-lzp-hub-int-645015b**
+
+*Address list*
+
+| Tên | Địa chỉ |
+|-------------|------------------------------------------------------------|
+| internal-src | 10.157.0.80/28 (sn-lzp-hub-dns), 10.157.0.96/27 (sn-lzp-hub-mgmt), 10.157.0.128/27 (sn-lzp-hub-monitoring), 10.157.4.0/22 (vcn-lzp-aims-prod), 10.157.1.0/24 (vcn-lzp-platform) |
+| spoke-workers | 10.157.4.0/23 (sn-lzp-aims-prod-workers-db) |
+| spoke-api | 10.157.6.64/28 (sn-lzp-aims-prod-oke-api) |
+| internet | 0.0.0.0/5, 8.0.0.0/7, 11.0.0.0/8, 12.0.0.0/6, 16.0.0.0/4, 32.0.0.0/3, 64.0.0.0/2, 128.0.0.0/1 (= 0.0.0.0/0 trừ 10.0.0.0/8: chỉ Internet, không gồm mạng nội bộ) |
+| mgmt | 10.157.0.96/27 (sn-lzp-hub-mgmt) |
+| public-lb | 10.157.0.32/27 (sn-lzp-hub-public-lb) |
+| spoke-apps | 10.157.6.0/26 (sn-lzp-aims-prod-app-lb) |
+
+
+*Service và service list*
+
+| Service | Giao thức | Cổng |
+|-------|----|----|
+| ssh | TCP | 22 |
+| https | TCP | 443 |
+| k8s-api | TCP | 6443 |
+| http | TCP | 80 |
+| app-80 | TCP | 80 |
+
+| Service list | Gồm service |
+|-------|-------|
+| k8s-api | k8s-api |
+| ssh | ssh |
+| web | http, https |
+| app | app-80 |
+
+
+*Security rule (theo thứ tự đánh giá; khớp rule đầu tiên thì dừng)*
+
+| # | Rule | Nguồn | Đích | Service | Hành động | Mục đích |
+|---|---------------------|------------|-------------|-------|-------------|-----------------------------------------------|
+| 1 | allow-bastion-ssh | mgmt | spoke-workers | ssh | ALLOW | Bastion (mgmt subnet) to SSH on worker nodes |
+| 2 | allow-egress-web | internal-src | internet | web | INSPECT (IPS) | Hub internal, platform, spokes to Internet 80/443, IPS |
+| 3 | allow-lb-to-app | public-lb | spoke-apps | app | INSPECT (IPS) | Public LB to Private LB (OKE ingress), IPS |
+| 4 | allow-bastion-k8s-api | mgmt | spoke-api | k8s-api | ALLOW | Bastion (mgmt subnet) to private Kubernetes API |
+| 5 | deny-all-log | Any | Any | Any | DROP + log | Explicit deny at the end, logged in traffic log |
 
 **Route table đưa traffic qua firewall** (đích *nfw-…* là private IP của firewall):
 
-<!-- INV:ROUTES -->
+**Tổng hợp route table** (cột *Gắn vào*: subnet dùng bảng này, hoặc gateway/attachment dùng nó làm *ingress route table* — điểm mấu chốt của Hub A: traffic vào gateway bị lái sang firewall trước).
+
+| VCN | Route table | Số rule | Gắn vào |
+|-----------------|-----------------------------------|----|------------------------------------------------------|
+| vcn-lzp-hub | Default Route Table for vcn-lzp-hub | 0 | Không gắn (mặc định, để trống) |
+| vcn-lzp-hub | rt-lzp-hub-drg-ingress | 7 | DRG attachment vcn-lzp-hub-drg-attachment (ingress) |
+| vcn-lzp-hub | rt-lzp-hub-fw-dmz | 1 | sn-lzp-hub-fw-dmz |
+| vcn-lzp-hub | rt-lzp-hub-fw-int | 3 | sn-lzp-hub-fw-int |
+| vcn-lzp-hub | rt-lzp-hub-igw-ingress | 1 | Internet Gateway (ingress) igw-vcn-lzp-hub |
+| vcn-lzp-hub | rt-lzp-hub-mgmt | 2 | sn-lzp-hub-monitoring; sn-lzp-hub-dns; sn-lzp-hub-mgmt |
+| vcn-lzp-hub | rt-lzp-hub-natgw-ingress | 5 | NAT Gateway (ingress) natgw-vcn-lzp-hub |
+| vcn-lzp-hub | rt-lzp-hub-public-lb | 3 | sn-lzp-hub-public-lb |
+| vcn-lzp-platform | Default Route Table for vcn-lzp-platform | 0 | Không gắn (mặc định, để trống) |
+| vcn-lzp-platform | rt-lzp-platform | 2 | sn-lzp-platform-observability; sn-lzp-platform-shared-svc; sn-lzp-platform-cicd; sn-lzp-platform-mgmt |
+| vcn-lzp-aims-prod | Default Route Table for vcn-lzp-aims-prod | 0 | Không gắn (mặc định, để trống) |
+| vcn-lzp-aims-prod | rt-lzp-aims-prod-private | 2 | sn-lzp-aims-prod-app-lb; sn-lzp-aims-prod-workers-db; sn-lzp-aims-prod-oke-api; sn-lzp-aims-prod-data-svc |
+
+
+**rt-lzp-hub-drg-ingress** — VCN `vcn-lzp-hub`; gắn vào: DRG attachment vcn-lzp-hub-drg-attachment (ingress)
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|-------------------------------------|-----------------------------|--------------------------------|
+| 1 | 10.157.0.96/27 (sn-lzp-hub-mgmt) | nfw-lzp-hub-int (10.157.0.74) | -> mgmt qua FW-INT |
+| 2 | 10.157.0.128/27 (sn-lzp-hub-monitoring) | nfw-lzp-hub-int (10.157.0.74) | -> monitoring qua FW-INT |
+| 3 | 10.157.0.80/28 (sn-lzp-hub-dns) | nfw-lzp-hub-int (10.157.0.74) | -> dns qua FW-INT |
+| 4 | 10.157.4.0/22 (vcn-lzp-aims-prod) | nfw-lzp-hub-int (10.157.0.74) | -> aims-prod qua FW-INT |
+| 5 | 10.157.0.32/27 (sn-lzp-hub-public-lb) | nfw-lzp-hub-int (10.157.0.74) | -> Public LB (return) qua FW-INT |
+| 6 | 0.0.0.0/0 (mọi nơi) | nfw-lzp-hub-int (10.157.0.74) | Platform/spoke -> Internet qua FW-INT |
+| 7 | 10.157.1.0/24 (vcn-lzp-platform) | nfw-lzp-hub-int (10.157.0.74) | -> platform qua FW-INT |
+
+
+**rt-lzp-hub-fw-dmz** — VCN `vcn-lzp-hub`; gắn vào: sn-lzp-hub-fw-dmz
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|-------------------|--------------------------------|------------------|
+| 1 | 0.0.0.0/0 (mọi nơi) | Internet Gateway igw-vcn-lzp-hub | FW-DMZ -> Internet |
+
+
+**rt-lzp-hub-fw-int** — VCN `vcn-lzp-hub`; gắn vào: sn-lzp-hub-fw-int
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|--------------------------------|-----------------|-------------------|
+| 1 | 10.157.4.0/22 (vcn-lzp-aims-prod) | DRG drg-lzp-hub | FW-INT -> aims-prod |
+| 2 | 10.157.1.0/24 (vcn-lzp-platform) | DRG drg-lzp-hub | FW-INT -> platform |
+| 3 | 0.0.0.0/0 (mọi nơi) | NAT Gateway natgw-vcn-lzp-hub | FW-INT -> NAT -> Internet |
+
+
+**rt-lzp-hub-igw-ingress** — VCN `vcn-lzp-hub`; gắn vào: Internet Gateway (ingress) igw-vcn-lzp-hub
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|-------------------------------------|-----------------------------|--------------------------------|
+| 1 | 10.157.0.32/27 (sn-lzp-hub-public-lb) | nfw-lzp-hub-dmz (10.157.0.10) | Internet -> Public LB qua FW-DMZ |
+
+
+**rt-lzp-hub-mgmt** — VCN `vcn-lzp-hub`; gắn vào: sn-lzp-hub-monitoring; sn-lzp-hub-dns; sn-lzp-hub-mgmt
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|-------------------|-----------------------------|-----------------------|
+| 1 | Oracle Services Network (mọi dịch vụ OCI) | Service Gateway sgw-vcn-lzp-hub | Oracle Services Network |
+| 2 | 0.0.0.0/0 (mọi nơi) | nfw-lzp-hub-int (10.157.0.74) | Internet + platform + spoke qua FW-INT |
+
+
+**rt-lzp-hub-natgw-ingress** — VCN `vcn-lzp-hub`; gắn vào: NAT Gateway (ingress) natgw-vcn-lzp-hub
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|---------------------------------|-----------------------------|------------------------------|
+| 1 | 10.157.0.80/28 (sn-lzp-hub-dns) | nfw-lzp-hub-int (10.157.0.74) | Return -> dns qua FW-INT |
+| 2 | 10.157.0.96/27 (sn-lzp-hub-mgmt) | nfw-lzp-hub-int (10.157.0.74) | Return -> mgmt qua FW-INT |
+| 3 | 10.157.1.0/24 (vcn-lzp-platform) | nfw-lzp-hub-int (10.157.0.74) | Return -> platform qua FW-INT |
+| 4 | 10.157.0.128/27 (sn-lzp-hub-monitoring) | nfw-lzp-hub-int (10.157.0.74) | Return -> monitoring qua FW-INT |
+| 5 | 10.157.4.0/22 (vcn-lzp-aims-prod) | nfw-lzp-hub-int (10.157.0.74) | Return -> aims-prod qua FW-INT |
+
+
+**rt-lzp-hub-public-lb** — VCN `vcn-lzp-hub`; gắn vào: sn-lzp-hub-public-lb
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|--------------------------------|-----------------------------|-------------------|
+| 1 | 10.157.4.0/22 (vcn-lzp-aims-prod) | nfw-lzp-hub-int (10.157.0.74) | aims-prod qua FW-INT |
+| 2 | 10.157.1.0/24 (vcn-lzp-platform) | nfw-lzp-hub-int (10.157.0.74) | platform qua FW-INT |
+| 3 | 0.0.0.0/0 (mọi nơi) | nfw-lzp-hub-dmz (10.157.0.10) | Internet qua FW-DMZ |
+
+
+**rt-lzp-platform** — VCN `vcn-lzp-platform`; gắn vào: sn-lzp-platform-observability; sn-lzp-platform-shared-svc; sn-lzp-platform-cicd; sn-lzp-platform-mgmt
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|-------------------|--------------------|-----------------------|
+| 1 | 0.0.0.0/0 (mọi nơi) | DRG drg-lzp-hub | Mọi traffic -> DRG -> hub (FW-INT) |
+| 2 | Oracle Services Network (mọi dịch vụ OCI) | Service Gateway sgw-vcn-lzp-platform | Oracle Services Network |
+
+
+**rt-lzp-aims-prod-private** — VCN `vcn-lzp-aims-prod`; gắn vào: sn-lzp-aims-prod-app-lb; sn-lzp-aims-prod-workers-db; sn-lzp-aims-prod-oke-api; sn-lzp-aims-prod-data-svc
+
+| # | Đích | Next hop (target) | Mục đích |
+|---|-------------------|---------------------|-----------------------|
+| 1 | 0.0.0.0/0 (mọi nơi) | DRG drg-lzp-hub | Mọi traffic -> DRG -> hub (FW-INT) |
+| 2 | Oracle Services Network (mọi dịch vụ OCI) | Service Gateway sgw-vcn-lzp-aims-prod | Oracle Services Network |
 
 **Kiểm chứng** (07/12/2026, khoảng 00:20 giờ Việt Nam).
 
@@ -436,7 +1051,7 @@ Phát hiện từ `deny-all-log`: 216 kết nối bị chặn đều từ 3 work
 
 ![Ảnh 2.43 — Threat log firewall DMZ: chặn Log4Shell (reset-both)](img/bc2/anh-2.43.png){width=6.3in}
 
-> **📸 Ảnh 2.44** — Cửa sổ terminal trên máy anh sau khi SSH vào một worker OKE qua Bastion. Ảnh cần thấy được 4 điều: (1) tên máy `oke-…` và IP `10.157.5.x` (worker nằm trong subnet private của spoke); (2) `curl https://ifconfig.me` trả về **129.203.130.249**, đúng IP của `natgw-vcn-lzp-hub` (worker ra Internet qua firewall rồi qua NAT của hub, spoke không có NAT riêng); (3) HTTPS cổng 443 tới `ghcr.io` vẫn đi được (mã 401 là ghcr.io trả lời, tức kết nối thành công); (4) cổng 8080 tới `portquiz.net` trả về `000` và *Connection timed out*: bị rule `deny-all-log` của firewall chặn.
+![Ảnh 2.44 — Từ worker OKE (qua Bastion): IP ra Internet là NAT của hub 129.203.130.249; HTTPS 443 đi được; cổng 8080 bị firewall chặn](img/bc2/anh-2.44.png){width=6.3in}
 
 ---
 
@@ -583,8 +1198,6 @@ Kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đ
 | **Tổng** | **20** | **10** | **11** | **13** | **54** |
 
 > Các khoảng trống chủ yếu nằm ở **cấp tenancy** (MFA, password policy, event ở root) hoặc **quy trình vận hành** (xoay vòng key/credential). Đánh giá chính thức nên chạy công cụ kiểm tra CIS miễn phí của Oracle (*OCI CIS Landing Zone Quick Start*), chỉ cần quyền đọc, xuất báo cáo HTML/CSV.
-
-> **📸 Ảnh 2.45** — (Tùy chọn) Chạy công cụ kiểm tra CIS trong **Cloud Shell**, chụp trang tổng hợp HTML lọc theo `tndat-lz-cmp`. Cần quyền đọc toàn tenancy.
 
 ---
 
@@ -805,29 +1418,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 
 ---
 
-# 10. Danh mục ảnh cần chụp (checklist)
-
-| Ảnh | Nội dung | Thời điểm | Đã chụp |
-|---|---|---|---|
-| 2.1–2.3 | Compartment, policy, dynamic group | Bất kỳ | ☑ |
-| 2.4–2.6 | NSG, default SL, DRG route table | Bất kỳ | ☑ |
-| 2.8–2.11 | WAF policy, firewall, test, log WAF | Sau khi chạy test | ☑ |
-| 2.13 | Listener HTTPS | Bất kỳ | ☑ |
-| 2.14–2.16 | Vault key, secret, block volume CMK | Bất kỳ | ☑ |
-| 2.17–2.19 | Security Zone, recipe, test vi phạm | Bất kỳ | ☑ |
-| 2.21–2.23 | Cloud Guard target, problem, recipe | Bất kỳ | ☑ |
-| 2.24–2.25 | VSS recipe, target | Bất kỳ | ☑ |
-| 2.27–2.28 | Bastion, phiên SOCKS | Bất kỳ | ☑ |
-| 2.30 | Cụm OKE: API private, CMK, node pool 3 FD | Bất kỳ | ☑ |
-| 2.31–2.37 | Log group, flow log, SCH, bucket audit, Events, Alarm | Bất kỳ | ☑ |
-| 2.39–2.44 | Network Firewall: firewall, policy, log threat, egress | Khi firewall đang bật | ☑ · ☐ 2.44 (egress từ worker) |
-| 2.45 | Công cụ kiểm tra CIS (tùy chọn) | Bất kỳ | ☐ |
-
-Không cần chụp chi tiết từng rule — các bảng rule đầy đủ đã có trong báo cáo. Khi chụp: chọn đúng compartment; che OCID tenancy/user, IP quản trị, email, tên người; không chụp nội dung secret.
-
----
-
-# 11. Tài liệu tham khảo
+# 10. Tài liệu tham khảo
 
 **Tiêu chuẩn**
 
