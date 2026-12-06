@@ -1,0 +1,29 @@
+
+## **Run with Oracle Resource Manager (ORM)**
+
+Use "Deploy to OCI" button on supported configuration steps. This will open new tab with Oracle Coud Console with pre-configured paths to configuration files.
+
+Follow the steps to finish ORM deploymnet.
+
+Use the latest released Orchestrator and meet its documented Terraform and OCI provider requirements.
+
+| STEP  | ACTION                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1** | Accept terms,  wait for the configuration to load.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| **2** | Set the working directory to “rms-facade”.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **3** | Set the stack name you prefer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| **4** | Set the terraform version to 1.5.x. Click Next.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| **5** | Update with the links to your configuration files (OCI Object Storage is recommended) <br> Click Next.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| **6** | Un-check run apply. Click Create.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+&nbsp;
+&nbsp; 
+
+
+# License <!-- omit from toc -->
+
+Copyright (c) 2026 Oracle and/or its affiliates.
+
+Licensed under the Universal Permissive License (UPL), Version 1.0.
+
+See [LICENSE](/LICENSE.txt) for more details.

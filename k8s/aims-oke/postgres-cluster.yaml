@@ -1,0 +1,43 @@
+# PostgreSQL HA (CloudNativePG) cho AIMS — dựa trên Programming/k8s/oci/10-postgresql.yaml
+# của repo AIMS, khác ở chỗ: mật khẩu owner lấy từ OCI Vault (secret aims-prod-db-password,
+# scripts/31-aims-k8s.sh tạo Secret aims-db-owner), không để operator tự sinh.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: aims-postgres
+  namespace: data
+  labels:
+    app.kubernetes.io/name: aims-postgres
+    app.kubernetes.io/part-of: aims-platform
+    environment: production
+spec:
+  instances: 3
+  primaryUpdateStrategy: unsupervised
+  bootstrap:
+    initdb:
+      database: aims_admin
+      owner: aims_admin
+      encoding: UTF8
+      secret:
+        name: aims-db-owner
+  storage:
+    storageClass: oci-bv-retain
+    size: 50Gi # Block Volume tối thiểu 50 GiB
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+  postgresql:
+    parameters:
+      max_connections: "200"
+      shared_buffers: 256MB
+      log_min_duration_statement: "1000"
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+  monitoring:
+    enablePodMonitor: false

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Chạy 1 lần bởi cloud-init. Lấy secret từ OCI Vault bằng instance principal,
+# rồi khởi chạy AIMS bằng docker compose. Log: /var/log/aims-bootstrap.log
+set -euo pipefail
+exec > >(tee -a /var/log/aims-bootstrap.log) 2>&1
+echo "== bootstrap start $(date -Is)"
+
+# Image Ubuntu của OCI chặn mọi cổng trừ 22 bằng iptables => mở 80 (đã giới hạn bởi NSG)
+iptables -I INPUT 1 -p tcp --dport 80 -m conntrack --ctstate NEW -j ACCEPT
+netfilter-persistent save || true
+
+# OCI CLI để gọi Vault (instance principal, IMDSv2)
+if [ ! -x /opt/ocicli/bin/oci ]; then
+  python3 -m venv /opt/ocicli
+  /opt/ocicli/bin/pip install -q --upgrade pip oci-cli
+fi
+OCI=/opt/ocicli/bin/oci
+
+fetch() {
+  $OCI secrets secret-bundle get --auth instance_principal --secret-id "$1" \
+    --query 'data."secret-bundle-content".content' --raw-output | base64 -d
+}
+
+# Policy của dynamic group cần thời gian lan truyền => thử lại tối đa ~10 phút
+for i in $(seq 1 30); do
+  if DB_PASS=$(fetch "${db_secret_id}") && DJANGO_KEY=$(fetch "${django_secret_id}" | base64 -w0); then
+    break
+  fi
+  echo "chưa đọc được secret (lần $i), chờ 20s"; sleep 20
+done
+[ -n "$${DB_PASS:-}" ] || { echo "không lấy được secret"; exit 1; }
+DB_PASS_URL=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$DB_PASS")
+
+cd /opt/aims
+umask 077
+cat > .env.db <<EOF
+POSTGRES_DB=aims
+POSTGRES_USER=aims
+POSTGRES_PASSWORD=$DB_PASS
+EOF
+cat > .env <<EOF
+DATABASE_URL=postgresql://aims:$DB_PASS_URL@postgres:5432/aims
+DJANGO_SECRET_KEY=$DJANGO_KEY
+DJANGO_DEBUG=false
+DJANGO_ALLOWED_HOSTS=*
+CORS_ALLOWED_ORIGINS=http://localhost
+PAYPAL_SANDBOX=true
+EOF
+unset DB_PASS DB_PASS_URL DJANGO_KEY
+
+docker compose pull -q
+docker compose up -d postgres
+until [ "$(docker inspect -f '{{.State.Health.Status}}' aims-postgres-1)" = healthy ]; do sleep 3; done
+docker compose run --rm backend python manage.py migrate --noinput
+docker compose run --rm backend python manage.py seed_demo || echo "seed_demo lỗi (bỏ qua)"
+docker compose up -d
+echo "== bootstrap done $(date -Is)"

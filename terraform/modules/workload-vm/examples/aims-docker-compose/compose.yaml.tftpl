@@ -1,0 +1,56 @@
+# AIMS trên 1 VM: nginx (cổng 80, sau OCI LB) -> frontend Next.js / backend Django -> PostgreSQL
+# Secret nằm trong /opt/aims/.env (0600, sinh lúc boot từ OCI Vault), không có trong image/Git.
+name: aims
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:16-alpine
+    env_file: .env.db
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aims -d aims"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    <<: *hardening
+    image: ${backend_image}
+    env_file: .env
+    cap_drop: [ALL]
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data, web]
+
+  frontend:
+    <<: *hardening
+    image: ${frontend_image}
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    cap_drop: [ALL]
+    networks: [web]
+
+  nginx:
+    <<: *hardening
+    image: nginx:1.27-alpine
+    ports: ["80:80"]
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on: [backend, frontend]
+    networks: [web]
+
+networks:
+  data: { internal: true }   # postgres không có đường ra ngoài
+  web: {}
+
+volumes:
+  pgdata: {}

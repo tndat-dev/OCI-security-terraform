@@ -1,0 +1,17 @@
+# Ví dụ cho case tndat (1 OE "aims", môi trường prod). Copy thành terraform.tfvars khi chạy local;
+# khi chạy ORM, scripts/20-orm-deploy.sh tự sinh biến từ scripts/lz.env.
+tenancy_ocid      = "ocid1.tenancy.oc1..<tenancy>"
+region            = "ap-tokyo-1"
+lz_compartment_id = "ocid1.compartment.oc1..<tndat-lz-cmp>"
+service_label     = "tndat"
+lz_env            = "lzp"
+
+bastion_client_cidrs  = ["203.0.113.10/32"] # thay bằng IP public của máy quản trị (curl -s ifconfig.me)
+notification_emails   = []
+budget_monthly_amount = 100
+
+# Mặc định đã đúng HLD: hub 10.157.0.0/24 (public-lb, dns, mgmt, monitoring), platform 10.157.1.0/24,
+# spoke aims-prod 10.157.4.0/22 (workers-db, app-lb, oke-api, data-svc).
+# Hub A theo HLD (mặc định đã đúng dải 10.157.0.0/24): bật bằng ./scripts/20-orm-deploy.sh fw-on
+enable_hub_firewall  = false
+hub_firewall_routing = false

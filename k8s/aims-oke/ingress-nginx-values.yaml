@@ -1,0 +1,29 @@
+# ingress-nginx cho AIMS trên OKE trong LZ: Service type=LoadBalancer NỘI BỘ (Private LB)
+# ở subnet app-lb của spoke. Public LB + WAF ở hub trỏ vào IP Private LB này.
+# Bổ sung cho values gốc của repo AIMS (Programming/k8s/oci/31-ingress-nginx-values.yaml).
+# Các giá trị __APP_LB_SUBNET_ID__/__APP_LB_NSG_ID__ do scripts/31-aims-k8s.sh điền.
+controller:
+  service:
+    type: LoadBalancer
+    externalTrafficPolicy: Cluster
+    nodePorts:
+      http: 32080
+      https: 32443
+    annotations:
+      service.beta.kubernetes.io/oci-load-balancer-internal: "true"
+      service.beta.kubernetes.io/oci-load-balancer-subnet1: "__APP_LB_SUBNET_ID__"
+      service.beta.kubernetes.io/oci-load-balancer-shape: "flexible"
+      service.beta.kubernetes.io/oci-load-balancer-shape-flex-min: "10"
+      service.beta.kubernetes.io/oci-load-balancer-shape-flex-max: "10"
+      # Luật mạng do LZ quản lý (NSG app-lb / workers) => OKE không tự sửa security list
+      service.beta.kubernetes.io/oci-load-balancer-security-list-management-mode: "None"
+      oci.oraclecloud.com/oci-network-security-groups: "__APP_LB_NSG_ID__"
+      oci.oraclecloud.com/initial-freeform-tags-override: '{"workload":"__WORKLOAD__","managed-by":"oke"}'
+  # Lấy IP client thật từ header của Public LB (chỉ tin IP trong VCN)
+  config:
+    use-forwarded-headers: "true"
+    proxy-real-ip-cidr: "10.157.0.0/16"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi

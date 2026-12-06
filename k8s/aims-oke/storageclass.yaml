@@ -1,0 +1,20 @@
+# StorageClass cho AIMS trong LZ — thay cho Programming/k8s/oci/01-storageclass.yaml của repo AIMS.
+# - attachment-type: paravirtualized: BẮT BUỘC vì node pool bật PV in-transit encryption
+#   (is_pv_encryption_in_transit_enabled = true); kiểu iSCSI mặc định bị CSI từ chối:
+#   "node ... has in transit encryption enabled, but attachment type is not paravirtualized".
+# - kms-key-id: block volume mã hóa bằng CMK của LZ (key-tndat-lzp-mek) thay vì Oracle-managed key.
+#   Cần policy: service blockstorage + nodepool dùng key (stack lz-core).
+# __KMS_KEY_ID__ do scripts/31-aims-k8s.sh điền.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: oci-bv-retain
+  labels:
+    app.kubernetes.io/part-of: aims-platform
+provisioner: blockvolume.csi.oraclecloud.com
+parameters:
+  attachment-type: "paravirtualized"
+  kms-key-id: "__KMS_KEY_ID__"
+reclaimPolicy: Retain
+allowVolumeExpansion: true
+volumeBindingMode: WaitForFirstConsumer

@@ -1,0 +1,3 @@
+# Bổ sung cho Programming/k8s/oci/30-aims-values.yaml (repo AIMS) khi chạy trong LZ:
+# image public trên GHCR (pin digest) => không cần pull secret.
+imagePullSecrets: []

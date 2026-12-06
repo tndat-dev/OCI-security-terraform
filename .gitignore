@@ -1,0 +1,31 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+override.tf
+override.tf.json
+# tfvars thật của môi trường (chỉ commit *.tfvars.example)
+*.auto.tfvars.json
+terraform.tfvars
+# artefact build
+dist/
+*.zip
+# sinh bởi script (có OCID tenancy)
+scripts/lz.env
+scripts/out/
+backend.hcl
+# Tài liệu thiết kế gốc của LPBank (tài liệu nội bộ của bên thứ ba) — không đưa lên repo public
+HLD_LZ_OCI_LPBank_PROD.drawio
+Tai lieu LLD LZ OCI LPBank_PROD_v1.0.xlsx
+# bản sao lưu / file tạm của báo cáo và sơ đồ
+docs/reports/build/backup/
+docs/reports/recovered/
+docs/architecture/.tmp-lpb/
+.~lock.*#
+__pycache__/
+# sản phẩm trung gian của build báo cáo (chỉ commit .docx)
+docs/reports/build/*.full.md
+docs/reports/build/inv/
+docs/reports/build/.*.sha256

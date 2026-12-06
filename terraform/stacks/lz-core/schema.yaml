@@ -1,0 +1,87 @@
+# Giao diện nhập biến cho OCI Resource Manager (Console). Không ảnh hưởng Terraform CLI.
+title: "Landing Zone Core (Compartment + IAM + Network + Security)"
+description: "Landing Zone theo mô hình OCI Operating Entities, rút gọn và tùy biến - tndat lab"
+schemaVersion: 1.1.0
+version: "1.0.0"
+locale: "en"
+
+variableGroups:
+  - title: "Hidden (ORM tự điền)"
+    visible: false
+    variables: [tenancy_ocid, region, compartment_ocid, current_user_ocid]
+  - title: "Landing Zone"
+    variables: [lz_compartment_id, service_label, lz_env]
+  - title: "Network"
+    variables: [hub_vcn_cidr, hub_subnets, platform_vcn, workloads]
+  - title: "Hub firewall (OE Hub A)"
+    variables: [enable_hub_firewall, hub_firewall_routing, keep_spoke_natgw, hub_fw_subnets]
+  - title: "Security"
+    variables:
+      - bastion_client_cidrs
+      - notification_emails
+      - budget_monthly_amount
+      - enable_cloud_guard_target
+      - enable_security_zone
+      - security_zone_policies
+      - enable_audit_archive
+      - log_retention_days
+
+variables:
+  lz_compartment_id:
+    type: oci:identity:compartment:id
+    title: "Compartment gốc của LZ"
+    description: "Tạo trước bằng scripts/00-bootstrap.sh (vd tndat-lz-cmp)"
+    required: true
+  service_label:
+    type: string
+    title: "Service label"
+    pattern: "^[a-z][a-z0-9]{1,11}$"
+    required: true
+  lz_env:
+    type: enum
+    enum: [lzp, lznp]
+    title: "Môi trường LZ"
+    required: true
+  hub_vcn_cidr:
+    type: string
+    title: "Hub VCN CIDR"
+  enable_hub_firewall:
+    type: boolean
+    title: "Bước 1: tạo 2 OCI Network Firewall (DMZ + INT) - tính phí theo giờ"
+  hub_firewall_routing:
+    type: boolean
+    title: "Bước 2: định tuyến traffic qua firewall"
+  keep_spoke_natgw:
+    type: boolean
+    title: "Giữ NAT spoke/platform (bước chuyển tiếp)"
+  bastion_client_cidrs:
+    type: array
+    items:
+      type: string
+    title: "CIDR được phép dùng Bastion"
+    required: true
+  notification_emails:
+    type: array
+    items:
+      type: string
+    title: "Email nhận cảnh báo"
+  budget_monthly_amount:
+    type: number
+    title: "Budget tháng (0 = tắt)"
+  enable_cloud_guard_target:
+    type: boolean
+    title: "Tạo Cloud Guard target"
+  enable_security_zone:
+    type: boolean
+    title: "Tạo Security Zone cho compartment security"
+  enable_audit_archive:
+    type: boolean
+    title: "Lưu Audit vào Object Storage (Service Connector)"
+  log_retention_days:
+    type: enum
+    enum: [30, 60, 90, 120, 150, 180]
+    title: "Số ngày giữ log"
+
+outputGroups:
+  - title: "Kết quả"
+    outputs: [compartment_ids, workload_landing, security]
