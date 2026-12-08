@@ -18,7 +18,7 @@ Báo cáo trình bày các dịch vụ bảo mật của OCI được triển kh
 | Ứng dụng web | Load Balancer TLS 1.2 + **OCI WAF** (OWASP, rate limit, access control) | Tấn công qua HTTPS bị WAF trả **403**; vượt ngưỡng tần suất trả **429** |
 | Bảo vệ dữ liệu | **Vault** (key HSM AES-256), secret tự sinh, CMK cho boot volume, PV, Kubernetes secret, bucket | Secret không nằm trong Terraform state; 3 PV PostgreSQL mã hóa CMK |
 | Phòng ngừa | **Security Zone** (7 policy), tắt IMDSv1, Pod Security Admission *restricted* | Tạo bucket public bị từ chối (*Security Zone Violation*); IMDSv1 trả 404 |
-| Phát hiện | **Cloud Guard**, **Vulnerability Scanning**, Flow Logs, log LB/WAF/firewall | Target ACTIVE, 16 problem đã phát hiện; 22 log ACTIVE |
+| Phát hiện | **Cloud Guard**, **Vulnerability Scanning**, Flow Logs, log LB/WAF/firewall | Cloud Guard: 16 problem; VSS: 51 CVE Critical, 186 High trên VM kiểm thử; 22 log ACTIVE |
 | Kiểm toán & phản ứng | Audit → **Service Connector** → bucket CMK; Events → Notifications; Alarm; Budget | Object audit `.log.gz` trong bucket; 4 Events rule |
 | Mức tuân thủ (tự đánh giá) | CIS OCI v3.0.0: **20 Đạt / 10 Một phần / 11 Chưa / 13 N/A** trên 54 khuyến nghị | Xem §5 |
 
@@ -597,7 +597,33 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 **Cấu hình lab.** Recipe `vss-recipe-tndat-lzp` (port scan và agent scan mức STANDARD, CIS benchmark mức MEDIUM, chạy hằng ngày). Target `vss-target-tndat-lzp-aims-prod` trỏ vào `cmp-lzp-aims-prod-project`, nơi chứa 3 worker OKE. Policy `pol-tndat-lzp-vss-service` cấp quyền cho dịch vụ VSS.
 
-**Kiểm chứng.** Recipe và target ở trạng thái ACTIVE.
+**Kiểm chứng.** Recipe và target ở trạng thái ACTIVE. Kết quả quét được kiểm chứng trên một mô hình tối thiểu trong `tndat-lz-cmp` (ngày 08/12/2026): 1 VM `vm-tndat-vss-test` (Oracle Linux 8.10, image ngày 18/09/2026, không public IP, chỉ ra Oracle Services Network qua Service Gateway), recipe `vss-recipe-tndat-vss-test` (agent scan STANDARD, CIS MEDIUM, hằng ngày) và target `vss-target-tndat-vss-test`. Lượt quét agent đầu tiên chạy khoảng 1 phút sau khi tạo target (11:49:54–11:50:02).
+
+| Mức độ (CVSS v3) | Số lỗ hổng |
+|---|---|
+| Critical | 51 |
+| High | 186 |
+| Medium | 98 |
+| Low | 6 |
+| None (thông tin) | 659 |
+| **Tổng** | **1.000** (giới hạn số problem của một lượt quét) |
+
+| Thành phần có lỗ hổng Critical | Số CVE | Ví dụ |
+|---|---|---|
+| Linux kernel | 38 | CVE-2026-53176, CVE-2026-63924, CVE-2024-58240 |
+| Unbound (DNS resolver) | 4 | CVE-2026-82717 — tràn bộ nhớ heap, có thể thực thi mã từ xa |
+| curl / libcurl | 4 | CVE-2026-8927, CVE-2026-18924 |
+| Perl, Brotli, Java SE, libxml2, thành phần khác | 5 | CVE-2026-13221, CVE-2026-6653 |
+
+Kiểm tra **CIS benchmark** của hệ điều hành phát hiện **10 vấn đề** cấu hình.
+
+**Nhận xét.** Lỗ hổng chủ yếu đến từ các gói chưa vá trong image (đa số ở kernel). Cách xử lý: cập nhật gói và khởi động lại (hoặc dùng OS Management Hub để vá theo lịch), dùng image mới nhất khi tạo node, và đặt ngưỡng xử lý theo mức độ (Critical/High trong thời hạn quy định — PCI DSS 6.3.3, 11.3.1). VSS chỉ **phát hiện**; việc vá thuộc quy trình vận hành.
+
+> **📸 Ảnh 2.26a** — *Scanning → Host vulnerability reports* (compartment `tndat-lz-cmp`): dòng `vm-tndat-vss-test` với số lỗ hổng Critical / High / Medium / Low.
+
+> **📸 Ảnh 2.26b** — *Scanning → Vulnerability reports*, lọc *Severity* = Critical: danh sách CVE (mở một CVE, ví dụ CVE-2026-82717, để thấy mô tả).
+
+> **📸 Ảnh 2.26c** — *Host vulnerability reports* → `vm-tndat-vss-test` → phần *CIS benchmark*: 10 vấn đề.
 
 ![Ảnh 2.24 — VSS scan recipe vss-recipe-tndat-lzp](img/bc2/anh-2.24.png){width=6.3in}
 
@@ -1075,13 +1101,14 @@ Kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đ
 | T12 | Flow log mọi subnet | 14/14 | ✅ | §2.11 |
 | T13 | Drift hạ tầng | No changes | ✅ | ORM plan job |
 | T14 | Cloud Guard phát hiện problem | Có | ✅ 16 problem | §2.7 |
-| T15 | 2 firewall hoạt động, routing qua firewall | 2 ACTIVE; route trỏ private IP firewall | ✅ | §2.12 |
-| T16 | IPS chặn khai thác qua HTTP | Bị reset ở FW-DMZ | ✅ 7/7 | §2.12 a |
-| T17 | Khai thác lọt WAF qua HTTPS | Bị IPS của FW-INT chặn | ✅ Log4Shell → 502 | §2.3 |
-| T18 | Spoke không có NAT, egress qua NAT hub | 0 NAT; IP ra = NAT hub | ✅ | §2.12 c |
-| T19 | Egress chỉ cho web | 80/443 được; cổng khác bị chặn | ✅ | §2.12 c |
-| T20 | Đông–tây spoke → platform | Bị chặn | ✅ | §2.12 c |
-| T21 | Kết nối bị chặn có log | Có bản ghi `deny-all-log` | ✅ 216 bản ghi | §2.12 b |
+| T15 | VSS phát hiện lỗ hổng trên máy | Có báo cáo CVE và CIS | ✅ 51 Critical, 186 High; 10 vấn đề CIS (08/12/2026) | §2.8 |
+| T16 | 2 firewall hoạt động, routing qua firewall | 2 ACTIVE; route trỏ private IP firewall | ✅ | §2.12 |
+| T17 | IPS chặn khai thác qua HTTP | Bị reset ở FW-DMZ | ✅ 7/7 | §2.12 a |
+| T18 | Khai thác lọt WAF qua HTTPS | Bị IPS của FW-INT chặn | ✅ Log4Shell → 502 | §2.3 |
+| T19 | Spoke không có NAT, egress qua NAT hub | 0 NAT; IP ra = NAT hub | ✅ | §2.12 c |
+| T20 | Egress chỉ cho web | 80/443 được; cổng khác bị chặn | ✅ | §2.12 c |
+| T21 | Đông–tây spoke → platform | Bị chặn | ✅ | §2.12 c |
+| T22 | Kết nối bị chặn có log | Có bản ghi `deny-all-log` | ✅ 216 bản ghi | §2.12 b |
 
 ---
 
@@ -1265,7 +1292,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 
 | PCI | Nội dung | Kiểm soát | Trạng thái |
 |---|---|---|---|
-| 6.3.1 | Xác định và xếp hạng lỗ hổng | VSS (CVE, CIS), Cloud Guard | **Đạt** |
+| 6.3.1 | Xác định và xếp hạng lỗ hổng | VSS (CVE theo CVSS, CIS): lượt quét 08/12/2026 xếp hạng 51 Critical, 186 High; Cloud Guard | **Đạt** |
 | 6.3.3 | Vá bản vá critical trong 1 tháng | Image pin digest; cập nhật bằng Terraform | **Một phần** (chưa có quy trình) |
 | 6.4.1 | Bảo vệ ứng dụng web public trước tấn công đã biết | WAF chế độ BLOCK | **Đạt** |
 | **6.4.2** | **Giải pháp kỹ thuật tự động** phát hiện và chặn tấn công web cho ứng dụng public; bật, cập nhật, ghi log, cảnh báo | **OCI WAF** gắn trên LB; protection rules do Oracle cập nhật; log WAF | **Đạt** (chưa có alarm dựa trên log WAF) |
@@ -1361,7 +1388,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | 8.3 | Information access restriction | Điều kiện `target.secret.name` | **Đạt** |
 | 8.5 | Secure authentication | SSH key + Bastion; MFA ngoài phạm vi | **Một phần** |
 | 8.7 | Protection against malware | VSS, Cloud Guard; không có anti-malware | **Một phần** |
-| 8.8 | Management of technical vulnerabilities | VSS hằng ngày (CVE + CIS) | **Đạt** |
+| 8.8 | Management of technical vulnerabilities | VSS hằng ngày (CVE + CIS); đã có báo cáo lỗ hổng (§2.8) | **Đạt** (phát hiện); quy trình vá: **Chưa** |
 | 8.9 | Configuration management | Terraform, ORM drift, Security Zone | **Đạt** |
 | 8.12 | Data leakage prevention | Security Zone (cấm bucket public); không có IP public | **Một phần** |
 | 8.13 | Information backup | Bucket versioning; chưa có backup DB | **Một phần** |
