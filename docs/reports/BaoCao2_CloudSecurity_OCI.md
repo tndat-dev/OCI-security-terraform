@@ -615,15 +615,19 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 | curl / libcurl | 4 | CVE-2026-8927, CVE-2026-18924 |
 | Perl, Brotli, Java SE, libxml2, thành phần khác | 5 | CVE-2026-13221, CVE-2026-6653 |
 
-Kiểm tra **CIS benchmark** của hệ điều hành phát hiện **10 vấn đề** cấu hình.
+Kiểm tra **CIS benchmark** của hệ điều hành: **đạt 8 / 18**. 10 mục không đạt chủ yếu là cấu hình SSH: chưa có banner cảnh báo (5.2.19), còn cho phép thuật toán MAC và trao đổi khóa yếu (5.2.14, 5.2.15), chưa đặt idle timeout và LoginGraceTime (5.2.16, 5.2.17), chưa tắt đăng nhập root (5.2.10), chưa tắt AllowTcpForwarding (5.2.21), MaxSessions lớn hơn 4 (5.2.23).
+
+Agent cũng liệt kê **5 cổng đang mở** trên VM: 22/tcp (ssh), 111/tcp và 111/udp (rpcbind), 68/udp (DHCP client) và 53962/udp. Cổng 111 (rpcbind) không cần thiết cho máy này và nên tắt; các cổng này không truy cập được từ ngoài vì VM không có public IP và security list không có ingress.
 
 **Nhận xét.** Lỗ hổng chủ yếu đến từ các gói chưa vá trong image (đa số ở kernel). Cách xử lý: cập nhật gói và khởi động lại (hoặc dùng OS Management Hub để vá theo lịch), dùng image mới nhất khi tạo node, và đặt ngưỡng xử lý theo mức độ (Critical/High trong thời hạn quy định — PCI DSS 6.3.3, 11.3.1). VSS chỉ **phát hiện**; việc vá thuộc quy trình vận hành.
 
-> **📸 Ảnh 2.26a** — *Scanning → Host vulnerability reports* (compartment `tndat-lz-cmp`): dòng `vm-tndat-vss-test` với số lỗ hổng Critical / High / Medium / Low.
+![Ảnh 2.26a — Báo cáo quét của vm-tndat-vss-test: mức Critical, 1.000 vấn đề, 5 cổng mở, CIS đạt 8/18](img/bc2/anh-2.26a.png){width=6.3in}
 
-> **📸 Ảnh 2.26b** — *Scanning → Vulnerability reports*, lọc *Severity* = Critical: danh sách CVE (mở một CVE, ví dụ CVE-2026-82717, để thấy mô tả).
+![Ảnh 2.26b — Danh sách lỗ hổng Critical (đa số ở Linux kernel), phát hiện lúc 04:50:02 UTC ngày 08/12/2026](img/bc2/anh-2.26b.png){width=6.3in}
 
-> **📸 Ảnh 2.26c** — *Host vulnerability reports* → `vm-tndat-vss-test` → phần *CIS benchmark*: 10 vấn đề.
+![Ảnh 2.26c — Kết quả CIS benchmark: các mục cấu hình SSH đạt / không đạt](img/bc2/anh-2.26c.png){width=6.3in}
+
+![Ảnh 2.26d — Các cổng đang mở trên VM do agent phát hiện](img/bc2/anh-2.26d.png){width=6.3in}
 
 ![Ảnh 2.24 — VSS scan recipe vss-recipe-tndat-lzp](img/bc2/anh-2.24.png){width=6.3in}
 
@@ -1101,7 +1105,7 @@ Kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đ
 | T12 | Flow log mọi subnet | 14/14 | ✅ | §2.11 |
 | T13 | Drift hạ tầng | No changes | ✅ | ORM plan job |
 | T14 | Cloud Guard phát hiện problem | Có | ✅ 16 problem | §2.7 |
-| T15 | VSS phát hiện lỗ hổng trên máy | Có báo cáo CVE và CIS | ✅ 51 Critical, 186 High; 10 vấn đề CIS (08/12/2026) | §2.8 |
+| T15 | VSS phát hiện lỗ hổng trên máy | Có báo cáo CVE và CIS | ✅ 51 Critical, 186 High; CIS đạt 8/18; 5 cổng mở (08/12/2026) | §2.8 |
 | T16 | 2 firewall hoạt động, routing qua firewall | 2 ACTIVE; route trỏ private IP firewall | ✅ | §2.12 |
 | T17 | IPS chặn khai thác qua HTTP | Bị reset ở FW-DMZ | ✅ 7/7 | §2.12 a |
 | T18 | Khai thác lọt WAF qua HTTPS | Bị IPS của FW-INT chặn | ✅ Log4Shell → 502 | §2.3 |
