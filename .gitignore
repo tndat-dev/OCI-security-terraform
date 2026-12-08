@@ -37,3 +37,7 @@ docs/reports/*.py
 docs/reports/*.sh
 docs/reports/build/
 docs/reports/.~lock.*#
+
+# file plan nhị phân của Terraform (chứa OCID, biến)
+tfplan
+*.tfplan
