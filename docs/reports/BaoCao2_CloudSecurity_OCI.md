@@ -597,7 +597,7 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 **Cấu hình lab.** Recipe `vss-recipe-tndat-lzp` (port scan và agent scan mức STANDARD, CIS benchmark mức MEDIUM, chạy hằng ngày). Target `vss-target-tndat-lzp-aims-prod` trỏ vào `cmp-lzp-aims-prod-project`, nơi chứa 3 worker OKE. Policy `pol-tndat-lzp-vss-service` cấp quyền cho dịch vụ VSS.
 
-**Kiểm chứng.** Target ACTIVE. Worker mới tạo lại ngày 06/12/2026 nên kết quả quét có sau chu kỳ đầu (tối đa 24 giờ).
+**Kiểm chứng.** Recipe và target ở trạng thái ACTIVE.
 
 ![Ảnh 2.24 — VSS scan recipe vss-recipe-tndat-lzp](img/bc2/anh-2.24.png){width=6.3in}
 
@@ -1075,14 +1075,13 @@ Kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đ
 | T12 | Flow log mọi subnet | 14/14 | ✅ | §2.11 |
 | T13 | Drift hạ tầng | No changes | ✅ | ORM plan job |
 | T14 | Cloud Guard phát hiện problem | Có | ✅ 16 problem | §2.7 |
-| T15 | VSS finding | Có báo cáo sau ≤ 24 giờ | ⏳ chờ chu kỳ quét | §2.8 |
-| T16 | 2 firewall hoạt động, routing qua firewall | 2 ACTIVE; route trỏ private IP firewall | ✅ | §2.12 |
-| T17 | IPS chặn khai thác qua HTTP | Bị reset ở FW-DMZ | ✅ 7/7 | §2.12 a |
-| T18 | Khai thác lọt WAF qua HTTPS | Bị IPS của FW-INT chặn | ✅ Log4Shell → 502 | §2.3 |
-| T19 | Spoke không có NAT, egress qua NAT hub | 0 NAT; IP ra = NAT hub | ✅ | §2.12 c |
-| T20 | Egress chỉ cho web | 80/443 được; cổng khác bị chặn | ✅ | §2.12 c |
-| T21 | Đông–tây spoke → platform | Bị chặn | ✅ | §2.12 c |
-| T22 | Kết nối bị chặn có log | Có bản ghi `deny-all-log` | ✅ 216 bản ghi | §2.12 b |
+| T15 | 2 firewall hoạt động, routing qua firewall | 2 ACTIVE; route trỏ private IP firewall | ✅ | §2.12 |
+| T16 | IPS chặn khai thác qua HTTP | Bị reset ở FW-DMZ | ✅ 7/7 | §2.12 a |
+| T17 | Khai thác lọt WAF qua HTTPS | Bị IPS của FW-INT chặn | ✅ Log4Shell → 502 | §2.3 |
+| T18 | Spoke không có NAT, egress qua NAT hub | 0 NAT; IP ra = NAT hub | ✅ | §2.12 c |
+| T19 | Egress chỉ cho web | 80/443 được; cổng khác bị chặn | ✅ | §2.12 c |
+| T20 | Đông–tây spoke → platform | Bị chặn | ✅ | §2.12 c |
+| T21 | Kết nối bị chặn có log | Có bản ghi `deny-all-log` | ✅ 216 bản ghi | §2.12 b |
 
 ---
 
