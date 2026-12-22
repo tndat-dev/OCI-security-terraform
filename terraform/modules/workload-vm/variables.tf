@@ -74,3 +74,9 @@ variable "freeform_tags" {
   type    = map(string)
   default = {}
 }
+
+variable "extra_agent_plugins" {
+  description = "Plugin Oracle Cloud Agent bật thêm, ví dụ [\"OS Management Hub Agent\"]."
+  type        = list(string)
+  default     = []
+}

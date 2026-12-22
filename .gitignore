@@ -41,3 +41,7 @@ docs/reports/.~lock.*#
 # file plan nhị phân của Terraform (chứa OCID, biến)
 tfplan
 *.tfplan
+.playwright-mcp/
+
+# So sánh với codebase tham chiếu nội bộ (chứa OCID, IP thật): chỉ để ở máy
+docs/SoSanh_Codebase_vs_Baseline.md

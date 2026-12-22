@@ -83,6 +83,13 @@ resource "oci_core_instance" "this" {
       name          = "Compute Instance Monitoring"
       desired_state = "ENABLED"
     }
+    dynamic "plugins_config" {
+      for_each = toset(var.extra_agent_plugins)
+      content {
+        name          = plugins_config.value
+        desired_state = "ENABLED"
+      }
+    }
   }
 
   metadata = {
