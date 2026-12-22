@@ -306,6 +306,8 @@ Phần B gồm ba compartment nhỏ, mỗi compartment thể hiện một ý:
 | 2 | `cmp-demo-cg` | Bucket `bkt-tndat-demo-misconfig`, nằm ngoài Security Zone | **Phát hiện và phản ứng**: cấu hình sai lọt qua thì Cloud Guard xử lý |
 | 3 | `cmp-demo-os` | VCN, subnet private, Service Gateway, VM `vm-tndat-demo-os` | **Bảo vệ hệ điều hành**: khởi động an toàn và tự vá |
 
+![Ảnh 2.49 — tndat-lz-cmp và 3 compartment con của lab bổ sung (OCID đã che)](img/bc2/anh-2.49.png){width=6.3in}
+
 **Tài nguyên dùng chung cho cả ba:**
 
 | Tài nguyên | Cấu hình |
@@ -797,6 +799,8 @@ Bài học: chỉ bật các nhóm *collaborative* thì payload đơn giản v�
 
 **Kiểm chứng** (22/12/2026): bucket `bkt-tndat-demo-in-zone` đang private; đổi sang public bị từ chối ngay (HTTP 403) với cùng thông báo, cả trên Console và qua CLI. Bucket vẫn private sau khi thử. Điểm cần nhớ: người thao tác **có đủ quyền IAM** nhưng vẫn bị chặn, vì Security Zone là lớp kiểm tra riêng, độc lập với IAM.
 
+![Ảnh 2.50 — Recipe szr-tndat-demo gồm 4 policy](img/bc2/anh-2.50.png){width=6.3in}
+
 ![Ảnh 2.19 — Đổi bkt-tndat-demo-in-zone sang public bị Security Zone từ chối](img/bc2/anh-2.19.png){width=6.3in}
 
 ## 2.7. Cloud Guard
@@ -823,7 +827,7 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 ![Ảnh 2.21 — Cloud Guard target cg-target-tndat-lzp](img/bc2/anh-2.21.png){width=6.3in}
 
-![Ảnh 2.22 — Cloud Guard Problems](img/bc2/anh-2.22.png){width=6.3in}
+![Ảnh 2.22 — Chi tiết một problem của Cloud Guard: Load Balancer có IP public (mức High)](img/bc2/anh-2.22.png){width=6.3in}
 
 ![Ảnh 2.23 — Detector recipe cấu hình của Cloud Guard](img/bc2/anh-2.23.png){width=6.3in}
 
@@ -848,6 +852,12 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 **Nhận xét.** Security Zone chặn ngay tại lời gọi API; Cloud Guard phát hiện sau khi sự việc đã xảy ra và có khoảng trễ. Trong khoảng trễ đó dữ liệu đã lộ. Dữ liệu nhạy cảm cần đặt trong Security Zone, không nên chỉ dựa vào Cloud Guard.
 
 ![Ảnh 2.20 — bkt-tndat-demo-misconfig sau khi bị đổi sang public (ngoài Security Zone nên được phép)](img/bc2/anh-2.20.png){width=6.3in}
+
+![Ảnh 2.51a — Target cg-target-tndat-demo ACTIVE, có detector Activity và Configuration](img/bc2/anh-2.51a.png){width=6.3in}
+
+![Ảnh 2.51b — Rule Make Bucket Private trong target: đang bật và có điều kiện giới hạn](img/bc2/anh-2.51b.png){width=6.3in}
+
+![Ảnh 2.52 — Audit ghi mọi lần UpdateBucket trên bucket thử nghiệm (tên người dùng và OCID đã che). Cả 7 lần đều do người dùng, không có lần nào do Cloud Guard; giờ trong ảnh là UTC, lần cuối (05:52) thuộc lần đo tiếp theo](img/bc2/anh-2.52.png){width=6.3in}
 
 
 ## 2.8. Vulnerability Scanning Service (VSS)
@@ -1376,6 +1386,8 @@ VSS (§2.8) và OS Management Hub bổ sung cho nhau: VSS **chỉ ra** lỗ hổ
 **Nhận xét.** Một image chính thức vẫn có thể thiếu hàng trăm bản cập nhật ngay khi vừa tạo máy. Vì vậy cần lịch vá tự động, không chỉ dựa vào image mới. Node pool OKE ở phần A chưa bật Secure Boot (xem §9).
 
 ![Ảnh 2.45 — vm-tndat-demo-os: Secure Boot, Measured Boot và TPM đều bật](img/bc2/anh-2.45.png){width=4in}
+
+![Ảnh 2.53 — Mạng của vm-tndat-demo-os: không có IP public, IP private 10.201.0.10](img/bc2/anh-2.53.png){width=6.3in}
 
 ![Ảnh 2.46 — Tab OS Management của VM: lịch cập nhật tự động và phiên bản kernel](img/bc2/anh-2.46.png){width=6.3in}
 

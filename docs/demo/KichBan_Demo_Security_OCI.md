@@ -124,7 +124,7 @@ Máy quản trị (IP trong allowlist) → Bastion (phiên có thời hạn) →
 | 2 | [anh-1.29b.png](../reports/img/bc1/anh-1.29b.png) | Mỗi phiên gắn với một user OCI, tối đa 3 giờ; hết hạn là tunnel chết. | Truy cập có thời hạn |
 | 3 | [anh-2.40.png](../reports/img/bc2/anh-2.40.png) | Từ Bastion vào spoke vẫn phải qua FW-INT: chỉ `allow-bastion-k8s-api` (6443) và `allow-bastion-ssh` (22). | Bastion không phải "cửa sau" |
 | 4 | [anh-1.30.png](../reports/img/bc1/anh-1.30.png) | Kết quả: kubectl thấy 3 node Ready, pod Running. FW-INT ghi 366 kết nối 6443 từ Bastion. | Mọi thao tác quản trị đều có dấu vết |
-| 5 | Ảnh A5 (Audit, lab A ở mục 9) | Mọi lời gọi API, kể cả tạo phiên Bastion, đều vào Audit: ai, lúc nào, từ IP nào, kết quả ra sao. Ví dụ ở ảnh: các lần người dùng đổi bucket sang public rồi về private. | Truy vết được từng người, giữ 365 ngày |
+| 5 | [anh-A5.png](img/anh-A5.png) (lab A) | Mọi lời gọi API, kể cả tạo phiên Bastion, đều vào Audit: ai, lúc nào, từ IP nào, kết quả ra sao. Ví dụ ở ảnh: các lần người dùng đổi bucket sang public rồi về private. | Truy vết được từng người, giữ 365 ngày |
 
 ---
 
