@@ -1388,7 +1388,7 @@ VSS (§2.8) và OS Management Hub bổ sung cho nhau: VSS **chỉ ra** lỗ hổ
 - Ba tính năng Shielded đều ở trạng thái bật.
 - Khoảng 2 phút sau khi tạo, máy đã có trong OS Management Hub, trạng thái *Active*.
 - Lần kiểm kê đầu tiên cho thấy **188 bản cập nhật** đang chờ: 132 bảo mật, 55 sửa lỗi, 1 loại khác. Số này được ghi nhận **trước** khi lượt vá đầu tiên hoàn tất.
-- Ngay sau khi đăng ký, máy tự chạy lượt vá đầu tiên (04:28–04:39 UTC): cập nhật **107 gói**, cài thêm 4 gói, rồi vá thư viện và kernel bằng Ksplice. OS Management Hub ghi lượt này thành công, nhưng một số tác vụ con ghi máy ở trạng thái *Failed*, chưa rõ lý do. Lab chưa kiểm kê lại số bản cập nhật còn thiếu sau lượt vá. Lượt kế tiếp theo lịch là 04:20 UTC ngày 23/12/2026.
+- Ngay sau khi đăng ký, máy tự chạy lượt vá đầu tiên (04:28–04:39 UTC): vá kernel và thư viện bằng Ksplice, sau đó cập nhật **107 gói** và cài thêm 4 gói. OS Management Hub ghi lượt này thành công, nhưng một số tác vụ con ghi máy ở trạng thái *Failed*, chưa rõ lý do. Lab chưa kiểm kê lại số bản cập nhật còn thiếu sau lượt vá. Lượt kế tiếp theo lịch là 04:20 UTC ngày 23/12/2026.
 - Kernel lúc khởi động là 5.15.0-326, trong khi *effective kernel* (mức bảo mật thực tế đang chạy) là **5.15.0-327**: Ksplice đã vá kernel mà không cần khởi động lại.
 
 **Nhận xét.** Một image chính thức vẫn có thể thiếu hàng trăm bản cập nhật ngay khi vừa tạo máy. Vì vậy cần lịch vá tự động, không chỉ dựa vào image mới. Node pool OKE ở phần A chưa bật Secure Boot (xem §9).
