@@ -12,14 +12,14 @@ Báo cáo dành cho cả người chưa biết gì về public cloud: chương 1
 
 | Nhóm | Dịch vụ đã triển khai | Bằng chứng chính (kiểm chứng 06–08/12 và 22/12/2026) |
 |---|---|---|
-| Danh tính & phân quyền | Compartment, IAM group/dynamic group/policy, instance principal, cluster principal | 5 group, 1 dynamic group, 9 policy; worker đọc secret không cần API key |
+| Danh tính & phân quyền | Compartment, IAM group/dynamic group/policy, instance principal, cluster principal | 5 group, 1 dynamic group, 9 policy; worker được cấp quyền đọc secret, không cần API key |
 | Mạng | Hub-spoke, DRG route table tĩnh, NSG, Security List, default SL khóa trống | Spoke cô lập; chỉ Public LB có IP public |
 | Tường lửa | **2 OCI Network Firewall** (Hub A), IPS, rule DROP tường minh có log | 7/7 payload khai thác bị IPS reset; 216 kết nối bị `deny-all-log` chặn và ghi log |
 | Ứng dụng web | Load Balancer TLS 1.2 + **OCI WAF** (OWASP, rate limit, access control) | Tấn công qua HTTPS bị WAF trả **403**; vượt ngưỡng tần suất trả **429** |
 | Bảo vệ dữ liệu | **Vault** (key HSM AES-256), secret tự sinh, CMK cho boot volume, PV, Kubernetes secret, bucket | Secret không nằm trong Terraform state; 3 PV PostgreSQL mã hóa CMK |
 | Hệ điều hành | **Shielded Instance**, Autonomous Linux, **OS Management Hub** | Secure Boot bật; 188 bản cập nhật được phát hiện, đặt lịch vá hằng ngày; kernel được Ksplice vá không cần khởi động lại |
 | Phòng ngừa | **Security Zone** (7 policy ở Landing Zone, 4 policy ở lab bổ sung), tắt IMDSv1, Pod Security Admission *restricted* | Tạo bucket public bị từ chối (*Security Zone Violation*); IMDSv1 trả 404 |
-| Phát hiện | **Cloud Guard**, **Vulnerability Scanning**, Flow Logs, log LB/WAF/firewall | Cloud Guard: 16 problem; VSS: 51 CVE Critical, 186 High trên VM kiểm thử; 22 log ACTIVE |
+| Phát hiện | **Cloud Guard**, **Vulnerability Scanning**, Flow Logs, log LB/WAF/firewall | Cloud Guard: 16 problem, tự đưa bucket public về private (phát hiện sau 107 phút); VSS: 51 CVE Critical, 186 High trên VM kiểm thử; 22 log ACTIVE |
 | Kiểm toán & phản ứng | Audit → **Service Connector** → bucket CMK; Events → Notifications; Alarm; Budget | Object audit `.log.gz` trong bucket; 4 Events rule |
 | Mức tuân thủ (tự đánh giá) | CIS OCI v3.0.0: **17 Đạt / 14 Một phần / 10 Chưa / 13 N/A** trên 54 khuyến nghị | Xem §5 |
 
@@ -254,19 +254,19 @@ Số trong hình: (1) hub, (2) spoke dùng chung, (3) spoke ứng dụng AIMS, (
 
 **Phần A — cách chia compartment.** Màu trong sơ đồ thể hiện cấp quản lý; phần mờ là chỗ mở rộng có trong mẫu nhưng chưa dùng. Compartment dùng chung (`network`, `security`, `platform`) tách khỏi compartment của ứng dụng (`aims`), nên đội ứng dụng không sửa được mạng và cấu hình bảo mật.
 
-![Cấu trúc compartment của Landing Zone](../architecture/png/hld-lab-1.png){width=6.5in}
+![Cấu trúc compartment của Landing Zone. Phần mờ: có trong mẫu nhưng lab chưa triển khai.](../architecture/png/hld-lab-1.png){width=6.5in}
 
 **Phân quyền.** Mỗi nhóm người dùng chỉ có quyền trong phạm vi của mình.
 
-![Sơ đồ IAM của lab (theo trang "3. SEC - IAM" của HLD)](../architecture/png/hld-lab-2.png){width=6.5in}
+![Sơ đồ IAM của lab. Phần mờ: có trong mẫu nhưng lab chưa triển khai.](../architecture/png/hld-lab-2.png){width=6.5in}
 
 **Mạng tổng thể.** (1) hub chứa firewall, Load Balancer và các cổng ra vào; (2) spoke dùng chung `platform`; (3) spoke `aims-prod` chạy ứng dụng. DRG nối ba VCN với nhau.
 
-![Mạng tổng thể hub-spoke (theo trang "5. NET - OVERVIEW" của HLD)](../architecture/png/hld-lab-3.png){width=6.5in}
+![Mạng tổng thể hub-spoke. Phần mờ: có trong mẫu nhưng lab chưa triển khai.](../architecture/png/hld-lab-3.png){width=6.5in}
 
 **Mạng của ứng dụng.** Chi tiết spoke `aims-prod`: bốn subnet private cho Load Balancer nội bộ, worker, Kubernetes API và dịch vụ dữ liệu.
 
-![Mạng project AIMS trên OKE (theo trang "7. NET - PROJECT" của HLD)](../architecture/png/hld-lab-4.png){width=6.5in}
+![Mạng project AIMS trên OKE](../architecture/png/hld-lab-4.png){width=6.5in}
 
 ## 1.10. Mô hình firewall của Landing Zone
 
@@ -292,7 +292,7 @@ Phần này nói về phần A (Landing Zone). OE LZ định nghĩa năm **Hub m
 
 **Khi chạy Hub E** (không firewall) lab bù bằng: WAF trên Public LB (L7), NSG theo vai trò (L3–L4), DRG route table tĩnh (spoke không định tuyến được sang spoke khác) và Security Zone. Hạn chế: egress của spoke không được kiểm tra tập trung (gap PCI 1.3.2, 11.5.1).
 
-![Routing Hub A của lab (theo trang "8. Routing (PROD)" của HLD)](../architecture/png/hld-lab-5.png){width=6.5in}
+![Routing Hub A của lab](../architecture/png/hld-lab-5.png){width=6.5in}
 
 ## 1.11. Kiến trúc lab bảo mật bổ sung
 
@@ -332,7 +332,7 @@ Phần B gồm ba compartment nhỏ, mỗi compartment thể hiện một ý:
 | Luồng | Đường đi |
 |---|---|
 | Đổi bucket trong zone sang public | Người dùng → API Object Storage → Security Zone kiểm tra → **từ chối** |
-| Đổi bucket ngoài zone sang public | Người dùng → API → được phép → Audit ghi lại; Events gửi vào topic; Cloud Guard quét cấu hình → problem → responder đưa về private (theo thiết kế; kết quả đo ở §2.7) |
+| Đổi bucket ngoài zone sang public | Người dùng → API → được phép → Audit ghi lại; Events gửi vào topic; Cloud Guard quét cấu hình → problem → responder đưa về private (kết quả đo ở §2.7) |
 | Vá hệ điều hành | VM → Service Gateway → OS Management Hub và kho gói của Oracle, không qua Internet |
 
 ---
@@ -838,7 +838,7 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 3. Responder đưa bucket về private.
 4. Audit ghi lại cả hai lần đổi; Events đẩy sự kiện vào topic.
 
-**Kết quả đo** (22/12/2026): **chưa đạt**. Lần đo 1 kéo dài 62 phút, lần đo 2 dự kiến 6 giờ và đang chạy. Tính đến 14:00, bước 1 hoạt động và được Audit ghi lại; bước 2 và 3 chưa xảy ra ở cả hai lần.
+**Kết quả đo** (22/12/2026): **đạt, nhưng phát hiện chậm**. Ở lần đo 2, Cloud Guard phát hiện bucket public sau **khoảng 107 phút**, rồi responder đưa bucket về private trong **khoảng 10 giây**. Ở lần đo 1, bucket được đưa về private bằng tay sau 62 phút, khi chưa có problem nào.
 
 | Thời điểm | Sự kiện |
 |---|---|
@@ -846,12 +846,13 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 | 11:20:09 | Bucket (rỗng) bị đổi sang public |
 | 11:47:17–11:47:39 | Bucket private trong 22 giây do khởi động lại phép đo, sau đó public trở lại |
 | 12:50 | Kết thúc lần đo 1. Sau 62 phút public liên tục (90 phút kể từ khi tạo target) vẫn không có problem nào; bucket được đưa về private bằng tay |
-| 12:52:46 | Bắt đầu lần đo 2: bucket bị đổi sang public trở lại, dự kiến theo dõi đến 18:52 |
-| 14:00:38 | Kết quả tạm của lần đo 2: sau 67 phút public liên tục (160 phút kể từ khi tạo target) vẫn không có problem nào trong toàn bộ `tndat-lz-cmp` |
+| 12:52:46 | Bắt đầu lần đo 2: bucket bị đổi sang public trở lại |
+| 14:39:36 | Cloud Guard tạo problem `BUCKET_IS_PUBLIC` cho đúng bucket này, sau khoảng 107 phút public liên tục (200 phút kể từ khi tạo target) |
+| 14:39:46 | Responder đổi bucket từ public về private; Audit ghi người thực hiện là `cloudguard`. Problem chuyển sang trạng thái *Resolved* |
 
-Đã kiểm tra và loại trừ: target ACTIVE và có đủ hai detector; rule *Bucket is public* bật ở mức Critical; responder bật ở chế độ tự chạy; Cloud Guard của tenancy đang bật, vùng báo cáo là Tokyo; policy cấp tenancy cho phép Cloud Guard đọc Object Storage. Trong các problem mà tài khoản lab xem được cũng không có problem nào thuộc loại khác. Thời gian đo đã vượt mốc 30–60 phút mà tài liệu của Oracle dùng để nhận biết bất thường. **Nguyên nhân chưa xác định**; nếu lần đo 2 kết thúc mà vẫn không có problem, bước tiếp theo là gửi yêu cầu hỗ trợ tới Oracle.
+Thời gian phát hiện dài hơn mốc 30–60 phút mà tài liệu của Oracle dùng để nhận biết bất thường. Cấu hình đã được kiểm tra và không thấy sai: target ACTIVE, detector và responder đều bật. **Nguyên nhân của độ trễ chưa xác định**; đây là kết quả của một lần đo, không phải con số cam kết của dịch vụ.
 
-**Nhận xét.** Security Zone chặn ngay tại lời gọi API; Cloud Guard phát hiện sau khi sự việc đã xảy ra và có khoảng trễ. Trong khoảng trễ đó dữ liệu đã lộ. Dữ liệu nhạy cảm cần đặt trong Security Zone, không nên chỉ dựa vào Cloud Guard.
+**Nhận xét.** Security Zone chặn ngay tại lời gọi API; Cloud Guard phát hiện sau khi sự việc đã xảy ra và có khoảng trễ. Trong lần đo này, bucket đã mở ra Internet gần 1 giờ 47 phút; nếu có dữ liệu thì dữ liệu đã lộ. Dữ liệu nhạy cảm cần đặt trong Security Zone, không nên chỉ dựa vào Cloud Guard.
 
 ![Ảnh 2.20 — bkt-tndat-demo-misconfig sau khi bị đổi sang public (ngoài Security Zone nên được phép)](img/bc2/anh-2.20.png){width=6.3in}
 
@@ -859,7 +860,11 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 
 ![Ảnh 2.51b — Rule Make Bucket Private trong target: đang bật và có điều kiện giới hạn](img/bc2/anh-2.51b.png){width=6.3in}
 
-![Ảnh 2.52 — Audit ghi mọi lần UpdateBucket trên bucket thử nghiệm (tên người dùng và OCID đã che). Cả 7 lần đều do người dùng, không có lần nào do Cloud Guard; giờ trong ảnh là UTC, lần cuối (05:52) thuộc lần đo tiếp theo](img/bc2/anh-2.52.png){width=6.3in}
+![Ảnh 2.54a — Problem Bucket is public: mức Critical, phát hiện lúc 07:39:36 UTC (14:39:36 giờ Việt Nam), đã Resolved](img/bc2/anh-2.54a.png){width=6.3in}
+
+![Ảnh 2.54b — Responder Make Bucket Private tự chạy và hoàn tất lúc 07:39:46 UTC](img/bc2/anh-2.54b.png){width=6.3in}
+
+![Ảnh 2.52 — Audit của lần đo 2 (tên người dùng và OCID đã che): người dùng đổi bucket sang public lúc 05:52:46 UTC, cloudguard đưa về private lúc 07:39:46 UTC](img/bc2/anh-2.52.png){width=6.3in}
 
 
 ## 2.8. Vulnerability Scanning Service (VSS)
@@ -1439,7 +1444,7 @@ T1–T22 thuộc Landing Zone, kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/
 | T24 | Shielded Instance trên VM | Secure Boot, Measured Boot, TPM bật | ✅ cả 3 | §2.13 |
 | T25 | OS Management Hub kiểm kê bản vá | Máy tự đăng ký, có danh sách bản cập nhật | ✅ 188 bản cập nhật, 132 bảo mật | §2.13 |
 | T26 | Ksplice vá kernel khi đang chạy | Effective kernel mới hơn kernel lúc khởi động | ✅ 5.15.0-327 so với 5.15.0-326 | §2.13 |
-| T27 | Cloud Guard tự đưa bucket public về private | Có problem, bucket trở lại private | ❌ Chưa đạt: lần 1 (62 phút) và lần 2 (67 phút, đang đo tiếp) đều không có problem, chưa rõ nguyên nhân | §2.7 |
+| T27 | Cloud Guard tự đưa bucket public về private | Có problem, bucket trở lại private | ✅ Phát hiện sau khoảng 107 phút, khắc phục sau khoảng 10 giây; chậm hơn mốc 30–60 phút của Oracle | §2.7 |
 
 ---
 
@@ -1760,7 +1765,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | Cao | FW-DMZ không đọc được payload trong HTTPS | PCI 11.5.1 | Bật *SSL inbound inspection* trên FW-DMZ với chứng chỉ của LB (chứng chỉ trong Vault) | Free (đã trả phí firewall) |
 | Trung bình | Chưa có Kubernetes NetworkPolicy giữa namespace (CNI flannel không hỗ trợ) | PCI 1.3.1, 7.2.6; ISO 8.22 | VCN-Native Pod Networking (NSG theo pod) hoặc Calico | Free |
 | Trung bình | Node pool chưa bật Secure Boot | CIS 3.2 | Node pool dùng Shielded instance | Free |
-| Trung bình | Chưa chứng minh được Cloud Guard tự khắc phục bucket public | PCI 10.4.1; ISO 8.16 | Hoàn tất lần đo 6 giờ; mở yêu cầu hỗ trợ Oracle nếu vẫn không có problem. Trong lúc chờ, dùng Security Zone để chặn | Free |
+| Trung bình | Cloud Guard phát hiện bucket public chậm (khoảng 107 phút) | PCI 10.4.1; ISO 8.16 | Dùng Security Zone để chặn từ đầu; đo lại nhiều lần và hỏi Oracle nếu độ trễ vẫn vượt 60 phút | Free |
 | Trung bình | Worker OKE chưa có lịch vá hệ điều hành | PCI 6.3.3; ISO 8.8 | Thay node theo image OKE mới định kỳ; máy ảo thường dùng OS Management Hub như §2.13 | Free |
 | Trung bình | Không xoay vòng key và secret | CIS 4.16; PCI 3.7.4, 8.6.3 | Bật tự động xoay key; lịch xoay secret | Free |
 | Trung bình | Event rule chưa đủ | CIS 4.3–4.12, 4.18 | Bổ sung create/delete VCN, route table, security list, NAT, SGW, DRG; với tenancy riêng, đặt rule ở root | Free |

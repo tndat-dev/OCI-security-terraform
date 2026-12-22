@@ -9,7 +9,7 @@ Landing Zone trên Oracle Cloud Infrastructure theo mô hình **OCI Operating En
 | `terraform/stacks/app-aims` | Stack ứng dụng AIMS (OKE, Public LB, WAF) |
 | `terraform/examples/` | File biến mẫu: 1 OE và multi-OE |
 | `k8s/aims-oke/` | Phần Kubernetes riêng cho LZ: StorageClass mã hóa bằng CMK, PostgreSQL HA, ingress Private LB |
-| `docs/reports/` | **Báo cáo 1** — Terraform & Landing Zone; **Báo cáo 2** — Dịch vụ bảo mật OCI và mapping CIS / PCI DSS / ISO 27001 / NIST CSF (bản `.docx` và `.md`, ảnh chụp Console trong `img/`) |
+| `docs/reports/` | **Báo cáo 1** — Terraform & Landing Zone; **Báo cáo 2** — Dịch vụ bảo mật OCI và mapping CIS / PCI DSS / ISO 27001 / NIST CSF (cả hai có bản `.docx`, Báo cáo 2 có thêm bản `.md`; ảnh chụp Console trong `img/`) |
 | `docs/architecture/png/`, `HLD_LZ_OCI_tndat_LAB.drawio` | Sơ đồ kiến trúc của lab (theo mẫu HLD) |
 | `docs/PROGRESS.md` | Nhật ký tiến độ và các quyết định |
 | `oci-landing-zone-operating-entities/` | Bản tham chiếu OE Landing Zone của Oracle (blueprint generic_v1) |

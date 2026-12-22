@@ -124,7 +124,7 @@ Máy quản trị (IP trong allowlist) → Bastion (phiên có thời hạn) →
 | 2 | [anh-1.29b.png](../reports/img/bc1/anh-1.29b.png) | Mỗi phiên gắn với một user OCI, tối đa 3 giờ; hết hạn là tunnel chết. | Truy cập có thời hạn |
 | 3 | [anh-2.40.png](../reports/img/bc2/anh-2.40.png) | Từ Bastion vào spoke vẫn phải qua FW-INT: chỉ `allow-bastion-k8s-api` (6443) và `allow-bastion-ssh` (22). | Bastion không phải "cửa sau" |
 | 4 | [anh-1.30.png](../reports/img/bc1/anh-1.30.png) | Kết quả: kubectl thấy 3 node Ready, pod Running. FW-INT ghi 366 kết nối 6443 từ Bastion. | Mọi thao tác quản trị đều có dấu vết |
-| 5 | [anh-A5.png](img/anh-A5.png) (lab A) | Mọi lời gọi API, kể cả tạo phiên Bastion, đều vào Audit: ai, lúc nào, từ IP nào, kết quả ra sao. Ví dụ ở ảnh: các lần người dùng đổi bucket sang public rồi về private. | Truy vết được từng người, giữ 365 ngày |
+| 5 | [anh-A5.png](img/anh-A5.png) (lab A) | Mọi lời gọi API, kể cả tạo phiên Bastion, đều vào Audit: ai, lúc nào, từ IP nào, kết quả ra sao. Ví dụ ở ảnh: người dùng đổi bucket sang public, sau đó `cloudguard` đổi về private. | Truy vết được từng người, giữ 365 ngày |
 
 ---
 
@@ -192,7 +192,7 @@ Mọi lời gọi API → Audit → Service Connector → bucket lưu dài hạn
 | 2 | Ảnh A1 (lab A) | Thử đổi bucket trong zone sang public → bị từ chối với lỗi *Security Zone Violation*. | Không cần chờ phát hiện |
 | 3 | [anh-2.21.png](../reports/img/bc2/anh-2.21.png) | Target Cloud Guard của toàn LZ gắn 3 detector (Configuration, Activity, Threat) và 1 responder recipe. | Phát hiện **sau** khi xảy ra |
 | 4 | [anh-2.22.png](../reports/img/bc2/anh-2.22.png) | Một problem thật: *Load Balancer has public IP address*, mức High. Đây là chủ đích nên cần *Dismiss* kèm lý do. Tổng cộng có 16 problem (bảng ở BC2 §2.7). | Quy trình SOC: xử lý từng problem |
-| 5 | [anh-A2.png](img/anh-A2.png) (lab A) | Cùng thao tác nhưng ở ngoài Security Zone: bucket đổi sang public thành công. Thiết kế là Cloud Guard phát hiện rồi responder tự đưa về private, nhưng lần đo ngày 22/12/2026 không có problem nào sau 62 phút, chưa rõ nguyên nhân. | Phòng ngừa chắc chắn hơn phát hiện; **không nói** là đã tự khắc phục |
+| 5 | [anh-A2.png](img/anh-A2.png) → [anh-A3.png](img/anh-A3.png) → [anh-A4.png](img/anh-A4.png) → [anh-A5.png](img/anh-A5.png) (lab A) | Cùng thao tác nhưng ở ngoài Security Zone: bucket đổi sang public thành công. Ngày 22/12/2026, Cloud Guard phát hiện sau khoảng 107 phút, rồi responder tự đưa bucket về private trong khoảng 10 giây. | Phát hiện và tự khắc phục có hoạt động, nhưng trễ; dữ liệu nhạy cảm vẫn phải đặt trong Security Zone để chặn từ đầu |
 | 6 | [anh-2.36a.png](../reports/img/bc2/anh-2.36a.png), [anh-2.37a.png](../reports/img/bc2/anh-2.37a.png) | 4 Events rule (đổi key, đổi IAM, đổi mạng, problem Cloud Guard) và alarm (node OKE không sẵn sàng, backend LB lỗi) gửi vào topic bảo mật. Topic của lab chưa có người đăng ký nhận; production cần gắn email hoặc hệ thống trực ca. | Sự kiện nhạy cảm được gom về một chỗ |
 | 7 | [anh-2.26a.png](../reports/img/bc2/anh-2.26a.png), [anh-2.26b.png](../reports/img/bc2/anh-2.26b.png) | VSS quét một VM Oracle Linux 8.10: 51 Critical, 186 High (đa số ở kernel), 1 phút sau khi tạo target. | Biết máy nào cần vá |
 | 8 | [anh-2.26c.png](../reports/img/bc2/anh-2.26c.png), [anh-2.26d.png](../reports/img/bc2/anh-2.26d.png) | CIS benchmark của OS đạt 8/18 (chủ yếu cấu hình SSH); 5 cổng đang mở, trong đó rpcbind 111 không cần thiết. | Hardening OS |
@@ -229,12 +229,12 @@ Mã Terraform: [terraform/stacks/demo-labs/](../../terraform/stacks/demo-labs/ma
 | **A1** | Storage → Buckets → compartment `cmp-demo-sz` → `bkt-tndat-demo-in-zone` | Đổi visibility sang **Public** rồi lưu | Lỗi *Security Zone Violation: Object Storage buckets in a security zone can't be public* | `anh-A1.png` |
 | **A2** | Compartment `cmp-demo-cg` → `bkt-tndat-demo-misconfig` | Đổi visibility sang **Public**, chụp ngay | Visibility: *Public* | `anh-A2.png` |
 | **A3** | Identity & Security → Cloud Guard → Problems, compartment `cmp-demo-cg` | Mở problem *Bucket is public* | Risk level *Critical*, đúng tên bucket | `anh-A3.png` |
-| **A4** | Trong chính problem đó → tab **Responder activity**; sau đó mở lại bucket | Chụp cả hai trang | *Make Bucket Private* đã chạy; bucket trở lại *Private* | `anh-A4a.png`, `anh-A4b.png` |
-| **A5** | Observability & Management → Logging → Audit, compartment `cmp-demo-cg` | Lọc theo `UpdateBucket` | Các lần đổi `UpdateBucket` của người dùng (che tên) | `anh-A5.png` |
+| **A4** | Trong chính problem đó → tab **Responder activity**; sau đó mở lại bucket | Chụp tab Responder activity | *Make Bucket Private* đã chạy thành công; bucket trở lại *Private* | `anh-A4.png` |
+| **A5** | Observability & Management → Logging → Audit, compartment `cmp-demo-cg` | Lọc theo `UpdateBucket` | Người dùng đổi sang public, sau đó `cloudguard` đổi về private (che tên người dùng) | `anh-A5.png` |
 
 Bucket rỗng nên không lộ dữ liệu khi public. Thử bằng dòng lệnh ngày 22/12/2026, A1 trả về HTTP 403 với đúng thông báo trên và bucket vẫn private.
 
-**Kết quả Cloud Guard ngày 22/12/2026: không đạt trong thời gian đo.** Bucket public liên tục 62 phút mà không có problem nào, nên chưa có ảnh A3 và A4. Chi tiết ở BC2 §2.7.
+**Kết quả Cloud Guard ngày 22/12/2026: đạt, nhưng chậm.** Bucket public lúc 12:52:46; problem *Bucket is public* xuất hiện lúc 14:39:36 (khoảng 107 phút); `cloudguard` đưa bucket về private lúc 14:39:46. Nếu chạy trực tiếp, không chờ kịp trong buổi demo nên phải dùng ảnh chụp sẵn. Chi tiết ở BC2 §2.7.
 
 ## Lab B
 
