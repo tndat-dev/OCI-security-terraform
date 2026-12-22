@@ -21,7 +21,7 @@ Báo cáo dành cho cả người chưa biết gì về public cloud: chương 1
 | Phòng ngừa | **Security Zone** (7 policy ở Landing Zone, 4 policy ở lab bổ sung), tắt IMDSv1, Pod Security Admission *restricted* | Tạo bucket public bị từ chối (*Security Zone Violation*); IMDSv1 trả 404 |
 | Phát hiện | **Cloud Guard**, **Vulnerability Scanning**, Flow Logs, log LB/WAF/firewall | Cloud Guard: 16 problem; VSS: 51 CVE Critical, 186 High trên VM kiểm thử; 22 log ACTIVE |
 | Kiểm toán & phản ứng | Audit → **Service Connector** → bucket CMK; Events → Notifications; Alarm; Budget | Object audit `.log.gz` trong bucket; 4 Events rule |
-| Mức tuân thủ (tự đánh giá) | CIS OCI v3.0.0: **20 Đạt / 11 Một phần / 10 Chưa / 13 N/A** trên 54 khuyến nghị | Xem §5 |
+| Mức tuân thủ (tự đánh giá) | CIS OCI v3.0.0: **17 Đạt / 14 Một phần / 10 Chưa / 13 N/A** trên 54 khuyến nghị | Xem §5 |
 
 ---
 
@@ -217,7 +217,7 @@ Hệ quả: dù OCI đạt các chứng nhận, **workload của khách hàng kh
 | Cloud Guard | Phát hiện/Phản ứng | Phát hiện cấu hình sai, hoạt động rủi ro, mối đe dọa; responder tự khắc phục | Target toàn LZ; responder tự chạy ở lab bổ sung | Free |
 | Vulnerability Scanning | Phát hiện | Quét CVE, cổng mở, CIS benchmark của OS | Quét các worker OKE trong project | Free |
 | Shielded Instance | Phòng ngừa | Secure Boot, Measured Boot, TPM chống can thiệp khi khởi động | VM `vm-tndat-demo-os` | Free |
-| OS Management Hub / Autonomous Linux | Phòng ngừa/Phát hiện | Kiểm kê và vá hệ điều hành theo lịch; Ksplice vá kernel không khởi động lại | VM `vm-tndat-demo-os`, vá hằng ngày | Free |
+| OS Management Hub / Autonomous Linux | Phòng ngừa/Phát hiện | Kiểm kê và vá hệ điều hành theo lịch; Ksplice vá kernel không khởi động lại | VM `vm-tndat-demo-os`, đặt lịch vá hằng ngày | Free |
 | Threat Intelligence | Phát hiện | Dữ liệu IP, tên miền, URL độc hại; Cloud Guard dùng để phát hiện | Tra cứu | Free |
 | Audit | Kiểm toán | Ghi mọi lời gọi API, giữ 365 ngày | Mặc định | Free |
 | Logging / Flow Logs | Phát hiện | Log luồng mạng, log LB, WAF, firewall, bucket | 22 log | 10 GB/tháng free |
@@ -838,16 +838,18 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 3. Responder đưa bucket về private.
 4. Audit ghi lại cả hai lần đổi; Events đẩy sự kiện vào topic.
 
-**Kết quả đo** (22/12/2026): **không đạt trong thời gian đo**. Bước 1 hoạt động và được Audit ghi lại; bước 2 và 3 không xảy ra.
+**Kết quả đo** (22/12/2026): **chưa đạt**. Lần đo 1 kéo dài 62 phút, lần đo 2 dự kiến 6 giờ và đang chạy. Tính đến 14:00, bước 1 hoạt động và được Audit ghi lại; bước 2 và 3 chưa xảy ra ở cả hai lần.
 
 | Thời điểm | Sự kiện |
 |---|---|
 | 11:19:49 | Target được tạo |
 | 11:20:09 | Bucket (rỗng) bị đổi sang public |
 | 11:47:17–11:47:39 | Bucket private trong 22 giây do khởi động lại phép đo, sau đó public trở lại |
-| 12:50 | Kết thúc đo. Sau 62 phút public liên tục (90 phút kể từ khi tạo target) vẫn không có problem nào; bucket được đưa về private bằng tay |
+| 12:50 | Kết thúc lần đo 1. Sau 62 phút public liên tục (90 phút kể từ khi tạo target) vẫn không có problem nào; bucket được đưa về private bằng tay |
+| 12:52:46 | Bắt đầu lần đo 2: bucket bị đổi sang public trở lại, dự kiến theo dõi đến 18:52 |
+| 14:00:38 | Kết quả tạm của lần đo 2: sau 67 phút public liên tục (160 phút kể từ khi tạo target) vẫn không có problem nào trong toàn bộ `tndat-lz-cmp` |
 
-Đã kiểm tra và loại trừ: target ACTIVE và có đủ hai detector; rule *Bucket is public* bật ở mức Critical; responder bật ở chế độ tự chạy; Cloud Guard của tenancy đang bật, vùng báo cáo là Tokyo; policy cấp tenancy cho phép Cloud Guard đọc Object Storage. Trong các problem mà tài khoản lab xem được cũng không có problem nào thuộc loại khác. Thời gian đo đã vượt mốc 30–60 phút mà tài liệu của Oracle dùng để nhận biết bất thường. **Nguyên nhân chưa xác định**; cần đo lại với thời gian dài hơn, và gửi yêu cầu hỗ trợ tới Oracle nếu vẫn không có kết quả.
+Đã kiểm tra và loại trừ: target ACTIVE và có đủ hai detector; rule *Bucket is public* bật ở mức Critical; responder bật ở chế độ tự chạy; Cloud Guard của tenancy đang bật, vùng báo cáo là Tokyo; policy cấp tenancy cho phép Cloud Guard đọc Object Storage. Trong các problem mà tài khoản lab xem được cũng không có problem nào thuộc loại khác. Thời gian đo đã vượt mốc 30–60 phút mà tài liệu của Oracle dùng để nhận biết bất thường. **Nguyên nhân chưa xác định**; nếu lần đo 2 kết thúc mà vẫn không có problem, bước tiếp theo là gửi yêu cầu hỗ trợ tới Oracle.
 
 **Nhận xét.** Security Zone chặn ngay tại lời gọi API; Cloud Guard phát hiện sau khi sự việc đã xảy ra và có khoảng trễ. Trong khoảng trễ đó dữ liệu đã lộ. Dữ liệu nhạy cảm cần đặt trong Security Zone, không nên chỉ dựa vào Cloud Guard.
 
@@ -1437,7 +1439,7 @@ T1–T22 thuộc Landing Zone, kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/
 | T24 | Shielded Instance trên VM | Secure Boot, Measured Boot, TPM bật | ✅ cả 3 | §2.13 |
 | T25 | OS Management Hub kiểm kê bản vá | Máy tự đăng ký, có danh sách bản cập nhật | ✅ 188 bản cập nhật, 132 bảo mật | §2.13 |
 | T26 | Ksplice vá kernel khi đang chạy | Effective kernel mới hơn kernel lúc khởi động | ✅ 5.15.0-327 so với 5.15.0-326 | §2.13 |
-| T27 | Cloud Guard tự đưa bucket public về private | Có problem, bucket trở lại private | ❌ Không đạt trong thời gian đo: 62 phút không có problem, chưa rõ nguyên nhân | §2.7 |
+| T27 | Cloud Guard tự đưa bucket public về private | Có problem, bucket trở lại private | ❌ Chưa đạt: lần 1 (62 phút) và lần 2 (67 phút, đang đo tiếp) đều không có problem, chưa rõ nguyên nhân | §2.7 |
 
 ---
 
@@ -1508,16 +1510,16 @@ T1–T22 thuộc Landing Zone, kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/
 | 4.3 | Thông báo thay đổi Identity Provider | **Chưa** | Event IdP phát ở root, nằm ngoài phạm vi LZ |
 | 4.4 | Thông báo thay đổi IdP group mapping | **Chưa** | Như trên |
 | 4.5 | Thông báo thay đổi IAM group | **Một phần** | Group là đối tượng root; rule `iam-changes` chưa có `creategroup/updategroup/deletegroup` |
-| 4.6 | Thông báo thay đổi IAM policy | **Đạt** | `evt-…-iam-changes` (policy nằm trong `tndat-lz-cmp`) |
+| 4.6 | Thông báo thay đổi IAM policy | **Một phần** | Có rule `evt-…-iam-changes` → topic (policy nằm trong `tndat-lz-cmp`); topic chưa có người nhận |
 | 4.7 | Thông báo thay đổi user | **Chưa** | Cấp root |
 | 4.8 | Thông báo thay đổi VCN | **Một phần** | Chưa có `createvcn/deletevcn/updatevcn` |
 | 4.9 | Thông báo thay đổi route table | **Một phần** | Có `updateroutetable`; thiếu create/delete |
 | 4.10 | Thông báo thay đổi security list | **Một phần** | Có `updatesecuritylist`; thiếu create/delete |
-| 4.11 | Thông báo thay đổi NSG | **Đạt** | add/update/remove rule NSG |
+| 4.11 | Thông báo thay đổi NSG | **Một phần** | Có rule cho add/update/remove rule NSG → topic; topic chưa có người nhận |
 | 4.12 | Thông báo thay đổi network gateway | **Một phần** | Có IGW, DRG attachment; thiếu NAT, SGW, DRG, LPG |
 | 4.13 | VCN flow logs cho mọi subnet | **Đạt** | 14/14 subnet |
 | 4.14 | Bật Cloud Guard ở root compartment | **Một phần** | Cloud Guard đã bật ở tenancy; lab tạo target cho `tndat-lz-cmp` |
-| 4.15 | Thông báo khi Cloud Guard phát hiện problem | **Đạt** | `evt-…-cloudguard-problems` → topic |
+| 4.15 | Thông báo khi Cloud Guard phát hiện problem | **Một phần** | Có rule `evt-…-cloudguard-problems` → topic; topic chưa có người nhận |
 | 4.16 | CMK xoay vòng ít nhất hằng năm | **Chưa** | Chưa có lịch xoay key; khuyến nghị bật tự động xoay key |
 | 4.17 | Write-level logging cho mọi bucket | **Một phần** | Có cho bucket audit; bucket `tndat-lz-tfstate` (tạo bằng CLI) chưa có |
 | 4.18 | Thông báo khi user OCI local xác thực | **Chưa** | Cấp root/domain |
@@ -1526,7 +1528,7 @@ T1–T22 thuộc Landing Zone, kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/
 
 | CIS | Khuyến nghị | Trạng thái | Cách đáp ứng |
 |---|---|---|---|
-| 5.1.1 | Không có bucket public | **Đạt** | Cả 2 bucket đều `NoPublicAccess`; Security Zone chặn |
+| 5.1.1 | Không có bucket public | **Đạt** | Cả 2 bucket của Landing Zone đều `NoPublicAccess`; Security Zone chặn. Ngoại lệ: `bkt-tndat-demo-misconfig` cố ý để public để thử Cloud Guard (§2.7), không chứa dữ liệu |
 | 5.1.2 | Bucket mã hóa bằng CMK | **Một phần** | Bucket audit: CMK; bucket tfstate: Oracle-managed key |
 | 5.1.3 | Bật versioning | **Đạt** | Cả 2 bucket |
 | 5.2.1 | Block volume mã hóa CMK | **Đạt** | 3 PV PostgreSQL mã hóa bằng MEK |
@@ -1547,10 +1549,10 @@ T1–T22 thuộc Landing Zone, kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/
 | 1. IAM | 3 | 0 | 5 | 9 | 17 |
 | 2. Networking | 5 | 0 | 0 | 3 | 8 |
 | 3. Compute | 2 | 1 | 0 | 0 | 3 |
-| 4. Logging & Monitoring | 4 | 9 | 5 | 0 | 18 |
+| 4. Logging & Monitoring | 1 | 12 | 5 | 0 | 18 |
 | 5. Storage | 4 | 1 | 0 | 1 | 6 |
 | 6. Asset | 2 | 0 | 0 | 0 | 2 |
-| **Tổng** | **20** | **11** | **10** | **13** | **54** |
+| **Tổng** | **17** | **14** | **10** | **13** | **54** |
 
 > Các khoảng trống chủ yếu nằm ở **cấp tenancy** (MFA, password policy, event ở root) hoặc **quy trình vận hành** (xoay vòng key/credential). Đánh giá chính thức nên chạy công cụ kiểm tra CIS miễn phí của Oracle (*OCI CIS Landing Zone Quick Start*), chỉ cần quyền đọc, xuất báo cáo HTML/CSV.
 
@@ -1614,7 +1616,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 
 | PCI | Nội dung | Kiểm soát | Trạng thái |
 |---|---|---|---|
-| 5.2.1–5.2.3 | Có giải pháp anti-malware hoặc đánh giá định kỳ hệ thống “không thường bị nhiễm” | VSS + Cloud Guard (gián tiếp); chưa có EDR | **Một phần** |
+| 5.2.1–5.2.3 | Có giải pháp anti-malware hoặc đánh giá định kỳ hệ thống “không thường bị nhiễm” | Chưa có anti-malware/EDR và chưa đánh giá định kỳ; VSS và Cloud Guard không thay thế được | **Chưa** |
 | 5.3.x | Anti-malware luôn hoạt động và được cập nhật | Chưa có agent anti-malware | **Chưa** |
 
 ## Yêu cầu 6 — Phát triển an toàn
@@ -1622,7 +1624,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | PCI | Nội dung | Kiểm soát | Trạng thái |
 |---|---|---|---|
 | 6.3.1 | Xác định và xếp hạng lỗ hổng | VSS (CVE theo CVSS, CIS): lượt quét 08/12/2026 xếp hạng 51 Critical, 186 High; Cloud Guard | **Đạt** |
-| 6.3.3 | Vá bản vá critical trong 1 tháng | Image pin digest; cập nhật bằng Terraform; lab bổ sung vá OS hằng ngày bằng OS Management Hub (§2.13) | **Một phần** (chưa áp dụng cho worker OKE) |
+| 6.3.3 | Vá bản vá critical trong 1 tháng | Image pin digest; cập nhật bằng Terraform; lab bổ sung đã đặt lịch vá OS hằng ngày bằng OS Management Hub, chưa ghi nhận lượt vá nào (§2.13) | **Một phần** (chưa áp dụng cho worker OKE) |
 | 6.4.1 | Bảo vệ ứng dụng web public trước tấn công đã biết | WAF chế độ BLOCK | **Đạt** |
 | **6.4.2** | **Giải pháp kỹ thuật tự động** phát hiện và chặn tấn công web cho ứng dụng public; bật, cập nhật, ghi log, cảnh báo | **OCI WAF** gắn trên LB; protection rules do Oracle cập nhật; log WAF | **Đạt** (chưa có alarm dựa trên log WAF) |
 | 6.4.3 | Quản lý script trên trang thanh toán | Ứng dụng | N/A |
@@ -1716,8 +1718,8 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | 8.2 | Privileged access rights | Admin tách theo dịch vụ; Bastion có TTL | **Đạt** |
 | 8.3 | Information access restriction | Điều kiện `target.secret.name` | **Đạt** |
 | 8.5 | Secure authentication | SSH key + Bastion; MFA ngoài phạm vi | **Một phần** |
-| 8.7 | Protection against malware | VSS, Cloud Guard; không có anti-malware | **Một phần** |
-| 8.8 | Management of technical vulnerabilities | VSS hằng ngày (CVE + CIS); đã có báo cáo lỗ hổng (§2.8); vá OS hằng ngày trên VM lab bổ sung (§2.13) | **Đạt** (phát hiện); quy trình vá: **Một phần** |
+| 8.7 | Protection against malware | Chưa có anti-malware; VSS và Cloud Guard không thay thế được | **Chưa** |
+| 8.8 | Management of technical vulnerabilities | VSS hằng ngày (CVE + CIS); đã có báo cáo lỗ hổng (§2.8); đã đặt lịch vá OS hằng ngày trên VM lab bổ sung, chưa ghi nhận lượt vá nào (§2.13) | **Đạt** (phát hiện); quy trình vá: **Một phần** |
 | 8.9 | Configuration management | Terraform, ORM drift, Security Zone | **Đạt** |
 | 8.12 | Data leakage prevention | Security Zone (cấm bucket public); không có IP public | **Một phần** |
 | 8.13 | Information backup | Bucket versioning; chưa có backup DB | **Một phần** |
@@ -1758,7 +1760,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | Cao | FW-DMZ không đọc được payload trong HTTPS | PCI 11.5.1 | Bật *SSL inbound inspection* trên FW-DMZ với chứng chỉ của LB (chứng chỉ trong Vault) | Free (đã trả phí firewall) |
 | Trung bình | Chưa có Kubernetes NetworkPolicy giữa namespace (CNI flannel không hỗ trợ) | PCI 1.3.1, 7.2.6; ISO 8.22 | VCN-Native Pod Networking (NSG theo pod) hoặc Calico | Free |
 | Trung bình | Node pool chưa bật Secure Boot | CIS 3.2 | Node pool dùng Shielded instance | Free |
-| Trung bình | Chưa chứng minh được Cloud Guard tự khắc phục bucket public | PCI 10.4.1; ISO 8.16 | Đo lại với thời gian dài hơn; mở yêu cầu hỗ trợ Oracle nếu vẫn không có problem. Trong lúc chờ, dùng Security Zone để chặn | Free |
+| Trung bình | Chưa chứng minh được Cloud Guard tự khắc phục bucket public | PCI 10.4.1; ISO 8.16 | Hoàn tất lần đo 6 giờ; mở yêu cầu hỗ trợ Oracle nếu vẫn không có problem. Trong lúc chờ, dùng Security Zone để chặn | Free |
 | Trung bình | Worker OKE chưa có lịch vá hệ điều hành | PCI 6.3.3; ISO 8.8 | Thay node theo image OKE mới định kỳ; máy ảo thường dùng OS Management Hub như §2.13 | Free |
 | Trung bình | Không xoay vòng key và secret | CIS 4.16; PCI 3.7.4, 8.6.3 | Bật tự động xoay key; lịch xoay secret | Free |
 | Trung bình | Event rule chưa đủ | CIS 4.3–4.12, 4.18 | Bổ sung create/delete VCN, route table, security list, NAT, SGW, DRG; với tenancy riêng, đặt rule ở root | Free |
