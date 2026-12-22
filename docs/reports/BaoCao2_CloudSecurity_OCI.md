@@ -17,7 +17,7 @@ Báo cáo dành cho cả người chưa biết gì về public cloud: chương 1
 | Tường lửa | **2 OCI Network Firewall** (Hub A), IPS, rule DROP tường minh có log | 7/7 payload khai thác bị IPS reset; 216 kết nối bị `deny-all-log` chặn và ghi log |
 | Ứng dụng web | Load Balancer TLS 1.2 + **OCI WAF** (OWASP, rate limit, access control) | Tấn công qua HTTPS bị WAF trả **403**; vượt ngưỡng tần suất trả **429** |
 | Bảo vệ dữ liệu | **Vault** (key HSM AES-256), secret tự sinh, CMK cho boot volume, PV, Kubernetes secret, bucket | Secret không nằm trong Terraform state; 3 PV PostgreSQL mã hóa CMK |
-| Hệ điều hành | **Shielded Instance**, Autonomous Linux, **OS Management Hub** | Secure Boot bật; 188 bản cập nhật được phát hiện, đặt lịch vá hằng ngày; kernel được Ksplice vá không cần khởi động lại |
+| Hệ điều hành | **Shielded Instance**, Autonomous Linux, **OS Management Hub** | Secure Boot bật; 188 bản cập nhật được phát hiện, lượt vá tự động đầu tiên cập nhật 107 gói; kernel được Ksplice vá không cần khởi động lại |
 | Phòng ngừa | **Security Zone** (7 policy ở Landing Zone, 4 policy ở lab bổ sung), tắt IMDSv1, Pod Security Admission *restricted* | Tạo bucket public bị từ chối (*Security Zone Violation*); IMDSv1 trả 404 |
 | Phát hiện | **Cloud Guard**, **Vulnerability Scanning**, Flow Logs, log LB/WAF/firewall | Cloud Guard: 16 problem, tự đưa bucket public về private (phát hiện sau 107 phút); VSS: 51 CVE Critical, 186 High trên VM kiểm thử; 22 log ACTIVE |
 | Kiểm toán & phản ứng | Audit → **Service Connector** → bucket CMK; Events → Notifications; Alarm; Budget | Object audit `.log.gz` trong bucket; 4 Events rule |
@@ -1387,7 +1387,8 @@ VSS (§2.8) và OS Management Hub bổ sung cho nhau: VSS **chỉ ra** lỗ hổ
 
 - Ba tính năng Shielded đều ở trạng thái bật.
 - Khoảng 2 phút sau khi tạo, máy đã có trong OS Management Hub, trạng thái *Active*.
-- Lần kiểm kê đầu tiên cho thấy **188 bản cập nhật** đang chờ: 132 bảo mật, 55 sửa lỗi, 1 loại khác. Lịch cập nhật đầu tiên là 04:20 UTC ngày 23/12/2026, nên số này được đo **trước** khi máy tự vá.
+- Lần kiểm kê đầu tiên cho thấy **188 bản cập nhật** đang chờ: 132 bảo mật, 55 sửa lỗi, 1 loại khác. Số này được ghi nhận **trước** khi lượt vá đầu tiên hoàn tất.
+- Ngay sau khi đăng ký, máy tự chạy lượt vá đầu tiên (04:28–04:39 UTC): cập nhật **107 gói**, cài thêm 4 gói, rồi vá thư viện và kernel bằng Ksplice. OS Management Hub ghi lượt này thành công, nhưng một số tác vụ con ghi máy ở trạng thái *Failed*, chưa rõ lý do. Lab chưa kiểm kê lại số bản cập nhật còn thiếu sau lượt vá. Lượt kế tiếp theo lịch là 04:20 UTC ngày 23/12/2026.
 - Kernel lúc khởi động là 5.15.0-326, trong khi *effective kernel* (mức bảo mật thực tế đang chạy) là **5.15.0-327**: Ksplice đã vá kernel mà không cần khởi động lại.
 
 **Nhận xét.** Một image chính thức vẫn có thể thiếu hàng trăm bản cập nhật ngay khi vừa tạo máy. Vì vậy cần lịch vá tự động, không chỉ dựa vào image mới. Node pool OKE ở phần A chưa bật Secure Boot (xem §9).
@@ -1442,7 +1443,7 @@ T1–T22 thuộc Landing Zone, kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/
 | T22 | Kết nối bị chặn có log | Có bản ghi `deny-all-log` | ✅ 216 bản ghi | §2.12 b |
 | T23 | Đổi bucket trong Security Zone của lab bổ sung sang public | Bị từ chối | ✅ HTTP 403, *Security Zone Violation* | §2.6 |
 | T24 | Shielded Instance trên VM | Secure Boot, Measured Boot, TPM bật | ✅ cả 3 | §2.13 |
-| T25 | OS Management Hub kiểm kê bản vá | Máy tự đăng ký, có danh sách bản cập nhật | ✅ 188 bản cập nhật, 132 bảo mật | §2.13 |
+| T25 | OS Management Hub kiểm kê bản vá | Máy tự đăng ký, có danh sách bản cập nhật | ✅ 188 bản cập nhật, 132 bảo mật; lượt vá đầu tiên cập nhật 107 gói | §2.13 |
 | T26 | Ksplice vá kernel khi đang chạy | Effective kernel mới hơn kernel lúc khởi động | ✅ 5.15.0-327 so với 5.15.0-326 | §2.13 |
 | T27 | Cloud Guard tự đưa bucket public về private | Có problem, bucket trở lại private | ✅ Phát hiện sau khoảng 107 phút, khắc phục sau khoảng 10 giây; chậm hơn mốc 30–60 phút của Oracle | §2.7 |
 
@@ -1629,7 +1630,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | PCI | Nội dung | Kiểm soát | Trạng thái |
 |---|---|---|---|
 | 6.3.1 | Xác định và xếp hạng lỗ hổng | VSS (CVE theo CVSS, CIS): lượt quét 08/12/2026 xếp hạng 51 Critical, 186 High; Cloud Guard | **Đạt** |
-| 6.3.3 | Vá bản vá critical trong 1 tháng | Image pin digest; cập nhật bằng Terraform; lab bổ sung đã đặt lịch vá OS hằng ngày bằng OS Management Hub, chưa ghi nhận lượt vá nào (§2.13) | **Một phần** (chưa áp dụng cho worker OKE) |
+| 6.3.3 | Vá bản vá critical trong 1 tháng | Image pin digest; cập nhật bằng Terraform; lab bổ sung tự vá OS theo lịch hằng ngày bằng OS Management Hub, đã chạy một lượt (§2.13) | **Một phần** (chưa áp dụng cho worker OKE) |
 | 6.4.1 | Bảo vệ ứng dụng web public trước tấn công đã biết | WAF chế độ BLOCK | **Đạt** |
 | **6.4.2** | **Giải pháp kỹ thuật tự động** phát hiện và chặn tấn công web cho ứng dụng public; bật, cập nhật, ghi log, cảnh báo | **OCI WAF** gắn trên LB; protection rules do Oracle cập nhật; log WAF | **Đạt** (chưa có alarm dựa trên log WAF) |
 | 6.4.3 | Quản lý script trên trang thanh toán | Ứng dụng | N/A |
@@ -1724,7 +1725,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | 8.3 | Information access restriction | Điều kiện `target.secret.name` | **Đạt** |
 | 8.5 | Secure authentication | SSH key + Bastion; MFA ngoài phạm vi | **Một phần** |
 | 8.7 | Protection against malware | Chưa có anti-malware; VSS và Cloud Guard không thay thế được | **Chưa** |
-| 8.8 | Management of technical vulnerabilities | VSS hằng ngày (CVE + CIS); đã có báo cáo lỗ hổng (§2.8); đã đặt lịch vá OS hằng ngày trên VM lab bổ sung, chưa ghi nhận lượt vá nào (§2.13) | **Đạt** (phát hiện); quy trình vá: **Một phần** |
+| 8.8 | Management of technical vulnerabilities | VSS hằng ngày (CVE + CIS); đã có báo cáo lỗ hổng (§2.8); VM lab bổ sung tự vá OS theo lịch hằng ngày, đã chạy một lượt (§2.13) | **Đạt** (phát hiện); quy trình vá: **Một phần** |
 | 8.9 | Configuration management | Terraform, ORM drift, Security Zone | **Đạt** |
 | 8.12 | Data leakage prevention | Security Zone (cấm bucket public); không có IP public | **Một phần** |
 | 8.13 | Information backup | Bucket versioning; chưa có backup DB | **Một phần** |

@@ -243,7 +243,7 @@ Bucket rỗng nên không lộ dữ liệu khi public. Thử bằng dòng lệnh
 | **B1** | Compute → Instances → compartment `cmp-demo-os` → `vm-tndat-demo-os` → Details | *Shielded instance*: Secure Boot, Measured Boot, TPM đều bật; không có IP public | `anh-B1.png` |
 | **B2** | OS Management Hub → Instances → `vm-tndat-demo-os` | Trạng thái của máy, profile Autonomous Linux 8 và job *Restricted Scheduled Job for Autonomous Linux instance* lặp hằng ngày | `anh-B2.png` |
 
-Đã kiểm chứng ngày 22/12/2026: VM xuất hiện trong OS Management Hub khoảng 2 phút sau khi tạo; lịch cập nhật kế tiếp là 04:20 UTC ngày 23/12. Lần kiểm kê đầu tiên: **188 bản cập nhật** (132 bảo mật, 55 sửa lỗi, 1 khác); kernel lúc khởi động 5.15.0-326 nhưng *effective kernel* đã là 5.15.0-327 nhờ Ksplice, không cần khởi động lại. Ảnh: [anh-B3.png](img/anh-B3.png).
+Đã kiểm chứng ngày 22/12/2026: VM xuất hiện trong OS Management Hub khoảng 2 phút sau khi tạo; lịch cập nhật kế tiếp là 04:20 UTC ngày 23/12. Lần kiểm kê đầu tiên: **188 bản cập nhật** (132 bảo mật, 55 sửa lỗi, 1 khác); ngay sau đó máy tự chạy lượt vá đầu tiên, cập nhật 107 gói; kernel lúc khởi động 5.15.0-326 nhưng *effective kernel* đã là 5.15.0-327 nhờ Ksplice, không cần khởi động lại. Ảnh: [anh-B3.png](img/anh-B3.png).
 
 ## Lab C
 
