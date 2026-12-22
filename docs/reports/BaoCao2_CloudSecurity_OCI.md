@@ -1,32 +1,187 @@
 ---
 title: "BÁO CÁO 2 — DỊCH VỤ BẢO MẬT TRÊN ORACLE CLOUD INFRASTRUCTURE"
-subtitle: "Kiến thức nền · Cấu hình trong Landing Zone tndat-lz-cmp · Kiểm chứng · Mapping CIS OCI Benchmark, PCI DSS v4.0.1, ISO/IEC 27001:2022"
+subtitle: "Khái niệm cơ bản · Kiến trúc và cấu hình trong tndat-lz-cmp · Kiểm chứng · Mapping CIS OCI Benchmark, PCI DSS v4.0.1, ISO/IEC 27001:2022"
 author: "tndat"
-date: "07/12/2026"
+date: "22/12/2026"
 lang: vi
 ---
 
 # Tóm tắt
 
-Báo cáo trình bày các dịch vụ bảo mật của OCI được triển khai trong Landing Zone `tndat-lz-cmp` (xem Báo cáo 1). Mỗi dịch vụ gồm: **dùng để làm gì**, **cấu hình trong lab** (bảng sinh từ cấu hình thật), **bằng chứng kiểm thử** kèm ảnh chụp Console. Cuối báo cáo là mapping với ba bộ tiêu chuẩn và danh sách điểm còn thiếu (gap).
+Báo cáo dành cho cả người chưa biết gì về public cloud: chương 1 giải thích các khái niệm từ đầu, Phụ lục A là bảng thuật ngữ. Phần còn lại trình bày các dịch vụ bảo mật của OCI được triển khai dưới `tndat-lz-cmp`, gồm **Landing Zone chạy ứng dụng AIMS** (xem Báo cáo 1) và **lab bảo mật bổ sung** (§1.11). Mỗi dịch vụ gồm: **dùng để làm gì**, **cấu hình trong lab** (bảng sinh từ cấu hình thật), **bằng chứng kiểm thử** kèm ảnh chụp Console. Cuối báo cáo là mapping với ba bộ tiêu chuẩn và danh sách điểm còn thiếu (gap).
 
-| Nhóm | Dịch vụ đã triển khai | Bằng chứng chính (kiểm chứng ngày 07/12/2026) |
+| Nhóm | Dịch vụ đã triển khai | Bằng chứng chính (kiểm chứng 06–08/12 và 22/12/2026) |
 |---|---|---|
 | Danh tính & phân quyền | Compartment, IAM group/dynamic group/policy, instance principal, cluster principal | 5 group, 1 dynamic group, 9 policy; worker đọc secret không cần API key |
 | Mạng | Hub-spoke, DRG route table tĩnh, NSG, Security List, default SL khóa trống | Spoke cô lập; chỉ Public LB có IP public |
 | Tường lửa | **2 OCI Network Firewall** (Hub A), IPS, rule DROP tường minh có log | 7/7 payload khai thác bị IPS reset; 216 kết nối bị `deny-all-log` chặn và ghi log |
 | Ứng dụng web | Load Balancer TLS 1.2 + **OCI WAF** (OWASP, rate limit, access control) | Tấn công qua HTTPS bị WAF trả **403**; vượt ngưỡng tần suất trả **429** |
 | Bảo vệ dữ liệu | **Vault** (key HSM AES-256), secret tự sinh, CMK cho boot volume, PV, Kubernetes secret, bucket | Secret không nằm trong Terraform state; 3 PV PostgreSQL mã hóa CMK |
-| Phòng ngừa | **Security Zone** (7 policy), tắt IMDSv1, Pod Security Admission *restricted* | Tạo bucket public bị từ chối (*Security Zone Violation*); IMDSv1 trả 404 |
+| Hệ điều hành | **Shielded Instance**, Autonomous Linux, **OS Management Hub** | Secure Boot bật; 188 bản cập nhật được phát hiện, đặt lịch vá hằng ngày; kernel được Ksplice vá không cần khởi động lại |
+| Phòng ngừa | **Security Zone** (7 policy ở Landing Zone, 4 policy ở lab bổ sung), tắt IMDSv1, Pod Security Admission *restricted* | Tạo bucket public bị từ chối (*Security Zone Violation*); IMDSv1 trả 404 |
 | Phát hiện | **Cloud Guard**, **Vulnerability Scanning**, Flow Logs, log LB/WAF/firewall | Cloud Guard: 16 problem; VSS: 51 CVE Critical, 186 High trên VM kiểm thử; 22 log ACTIVE |
 | Kiểm toán & phản ứng | Audit → **Service Connector** → bucket CMK; Events → Notifications; Alarm; Budget | Object audit `.log.gz` trong bucket; 4 Events rule |
-| Mức tuân thủ (tự đánh giá) | CIS OCI v3.0.0: **20 Đạt / 10 Một phần / 11 Chưa / 13 N/A** trên 54 khuyến nghị | Xem §5 |
+| Mức tuân thủ (tự đánh giá) | CIS OCI v3.0.0: **20 Đạt / 11 Một phần / 10 Chưa / 13 N/A** trên 54 khuyến nghị | Xem §5 |
 
 ---
 
 # 1. Kiến thức nền
 
-## 1.1. Mô hình trách nhiệm chung (Shared Responsibility Model)
+> **Cách đọc cho người mới.** §1.1–1.5 giải thích các khái niệm nền từ con số 0, không cần biết trước về cloud. §1.6–1.8 là cách nghĩ về bảo mật trên cloud và danh mục dịch vụ. §1.9–1.11 là kiến trúc của hệ thống. Gặp từ lạ ở các chương sau, tra **Phụ lục A — Thuật ngữ** ở cuối báo cáo. Người đã quen với OCI có thể đọc thẳng từ §1.9.
+
+## 1.1. Public cloud là gì
+
+**Trước khi có cloud**, muốn chạy một ứng dụng, doanh nghiệp phải mua máy chủ, thuê chỗ đặt, kéo mạng, lắp thiết bị tường lửa rồi tự vận hành tất cả. Mô hình này gọi là **on-premises** (on-prem).
+
+**Public cloud** là thuê những thứ đó qua Internet từ một nhà cung cấp như Oracle (OCI), Amazon (AWS), Microsoft (Azure) hay Google (GCP). Khách hàng tạo máy chủ, mạng, ổ đĩa trong vài phút bằng trang web hoặc bằng lệnh, dùng bao nhiêu trả bấy nhiêu. Phần cứng dùng chung giữa nhiều khách hàng, nhưng dữ liệu và mạng của mỗi khách hàng được **cách ly** với nhau.
+
+Có thể hình dung như thuê căn hộ trong một tòa nhà: chủ tòa nhà lo móng, tường, điện nước và bảo vệ sảnh; người thuê tự khóa cửa nhà mình và quyết định đưa chìa khóa cho ai. Phần lớn nội dung báo cáo này nói về *khóa cửa và quản lý chìa khóa*.
+
+**Năm đặc điểm của cloud** (theo định nghĩa của NIST):
+
+| Đặc điểm | Nghĩa là | Ảnh hưởng tới bảo mật |
+|---|---|---|
+| Tự phục vụ theo nhu cầu | Tự tạo tài nguyên, không phải chờ nhà cung cấp | Ai có quyền cũng tạo được, kể cả tạo sai. Cần phân quyền chặt |
+| Truy cập qua mạng | Quản trị qua Internet | Mất tài khoản quản trị có thể mất cả hệ thống. Cần MFA và ghi log |
+| Dùng chung tài nguyên | Nhiều khách hàng trên cùng hạ tầng | Nhà cung cấp phải cách ly các khách hàng với nhau |
+| Co giãn nhanh | Tăng, giảm tài nguyên trong vài phút | Hệ thống thay đổi liên tục nên phải giám sát tự động |
+| Đo đếm được | Trả tiền theo mức dùng | Tài nguyên bị chiếm để đào tiền ảo sẽ hiện trên hóa đơn. Cần cảnh báo chi phí |
+
+**Ba mô hình dịch vụ** khác nhau ở chỗ khách hàng phải tự lo đến đâu:
+
+| Mô hình | Nhà cung cấp lo | Khách hàng lo | Ví dụ trong hệ thống này |
+|---|---|---|---|
+| **IaaS** (thuê hạ tầng) | Phần cứng, mạng vật lý, ảo hóa | Hệ điều hành, ứng dụng, dữ liệu, cấu hình | Máy ảo, mạng ảo VCN, ổ đĩa |
+| **PaaS** (thuê nền tảng) | Thêm hệ điều hành và phần mềm nền | Ứng dụng, dữ liệu, phân quyền | OKE (Kubernetes do Oracle vận hành phần điều khiển), Object Storage |
+| **SaaS** (thuê phần mềm) | Gần như toàn bộ | Dữ liệu, tài khoản người dùng | Không dùng (ví dụ quen thuộc: email doanh nghiệp) |
+
+**Bốn mô hình triển khai**: *public cloud* (nhiều khách hàng dùng chung hạ tầng của nhà cung cấp), *private cloud* (hạ tầng riêng của một tổ chức), *community cloud* (dùng chung giữa các tổ chức có cùng yêu cầu) và *hybrid cloud* (kết hợp, ví dụ nối trung tâm dữ liệu của ngân hàng với OCI). Hệ thống trong báo cáo chạy hoàn toàn trên public cloud.
+
+## 1.2. Các thành phần cơ bản của OCI
+
+**Vị trí vật lý**
+
+| Khái niệm | Giải thích | Trong hệ thống |
+|---|---|---|
+| **Region** | Khu vực địa lý có trung tâm dữ liệu | `ap-tokyo-1` (Tokyo) |
+| **Availability Domain (AD)** | Một hay nhiều trung tâm dữ liệu trong region, độc lập về điện và làm mát. Region có 1 hoặc 3 AD | Tokyo có 1 AD |
+| **Fault Domain (FD)** | Nhóm phần cứng riêng bên trong AD; mỗi AD có 3 FD. Đặt máy ở các FD khác nhau thì một cụm phần cứng hỏng không làm sập tất cả | 3 worker OKE nằm ở 3 FD |
+
+**Cách tổ chức**
+
+| Khái niệm | Giải thích | Hình dung |
+|---|---|---|
+| **Tenancy** | Toàn bộ tài khoản OCI của một tổ chức | Cả tòa nhà |
+| **Compartment** | Ngăn chứa tài nguyên, lồng nhau được. Quyền truy cập và chi phí được quản lý theo compartment | Từng tầng, từng phòng có khóa riêng |
+| **Tài nguyên (resource)** | Mọi thứ tạo ra: máy ảo, mạng, ổ đĩa, khóa… | Đồ đạc trong phòng |
+| **OCID** | Mã định danh duy nhất của mỗi tài nguyên | Số seri |
+| **Landing Zone** | Bộ khung dựng sẵn gồm compartment, phân quyền, mạng và giám sát theo chuẩn, để ứng dụng đặt vào là có sẵn lớp bảo vệ | Tòa nhà xây xong hệ thống an ninh rồi mới cho người vào ở |
+
+**Tài nguyên hay gặp**
+
+| Khái niệm | Giải thích |
+|---|---|
+| **Compute instance (VM)** | Máy ảo: một máy chủ chạy bằng phần mềm trên máy vật lý của Oracle. Kích cỡ tính theo OCPU (nhân CPU vật lý) và GB RAM |
+| **Image** | Bản cài sẵn hệ điều hành dùng để tạo máy ảo |
+| **Block Volume / Boot Volume** | Ổ đĩa gắn vào máy ảo; boot volume là ổ chứa hệ điều hành |
+| **Object Storage / bucket** | Kho lưu file truy cập qua HTTPS. *Bucket* là thư mục gốc; bucket **private** chỉ người có quyền đọc được, bucket **public** thì ai trên Internet cũng đọc được |
+| **Container / Kubernetes / OKE** | *Container* đóng gói ứng dụng kèm mọi thứ nó cần để chạy. *Kubernetes* điều phối nhiều container trên nhiều máy (*worker node*); đơn vị chạy nhỏ nhất gọi là *pod*. **OKE** là Kubernetes do OCI quản lý |
+| **Terraform / IaC** | Mô tả hạ tầng bằng file mã nguồn rồi để công cụ tạo ra, thay vì bấm tay trên web. Nhờ vậy cấu hình được xem lại, so sánh và dựng lại y hệt |
+
+**Ba cách điều khiển OCI**: *Console* (trang web), *CLI/SDK* (dòng lệnh, chương trình) và *Terraform*. Cả ba đều gọi cùng một bộ **API**, nên mọi thao tác đều bị kiểm tra quyền như nhau và đều được ghi vào nhật ký Audit.
+
+## 1.3. Mạng trên cloud
+
+Trên cloud, khách hàng tự vẽ mạng của mình bằng phần mềm. Các thành phần chính:
+
+| Khái niệm | Giải thích | Hình dung |
+|---|---|---|
+| **Địa chỉ IP private / public** | IP private chỉ dùng bên trong mạng; IP public truy cập được từ Internet | Số máy lẻ nội bộ / số điện thoại công khai |
+| **CIDR** | Cách viết một dải IP. Số sau dấu `/` càng lớn thì dải càng nhỏ: `/16` có 65.536 địa chỉ, `/24` có 256, `/32` là đúng 1 địa chỉ | Dải số nhà |
+| **VCN** | Mạng riêng ảo của khách hàng trên OCI | Khuôn viên có tường bao |
+| **Subnet** | Một phần của VCN. *Public subnet* cho phép máy có IP public; *private subnet* thì cấm | Từng khu trong khuôn viên |
+| **VNIC** | Card mạng ảo gắn vào máy | Cổng mạng của máy |
+| **Route table** | Bảng chỉ đường: gói tin tới địa chỉ nào thì đi lối nào | Biển chỉ đường |
+| **Internet Gateway (IGW)** | Cổng hai chiều giữa VCN và Internet | Cổng chính |
+| **NAT Gateway** | Cho máy bên trong gọi ra Internet, bên ngoài không chủ động gọi vào được | Cửa chỉ mở từ bên trong |
+| **Service Gateway (SGW)** | Đường riêng tới dịch vụ của Oracle (Object Storage, Vault…), không đi qua Internet | Lối đi nội bộ |
+| **DRG** | Bộ định tuyến nối nhiều VCN với nhau và với trung tâm dữ liệu on-prem | Vòng xuyến nối các khu |
+| **Load Balancer** | Nhận request rồi chia cho nhiều máy phía sau | Quầy lễ tân |
+| **Port (cổng)** | Số phân biệt dịch vụ trên một máy: 22 là SSH, 80 là HTTP, 443 là HTTPS, 6443 là Kubernetes API | Số phòng |
+
+**Các tầng mạng.** Báo cáo hay nhắc tới L3, L4 và L7. **L3** là địa chỉ IP; **L4** là giao thức và cổng (TCP, UDP); **L7** là nội dung của ứng dụng (đường dẫn web, tham số). Tường lửa chỉ nhìn L3–L4 biết *ai gọi tới cổng nào*; tường lửa L7 đọc được *nội dung gọi là gì*.
+
+**Hướng của traffic.** *Ingress* là chiều vào, *egress* là chiều ra. *Bắc–nam* là giữa hệ thống và Internet; *đông–tây* là giữa các phần bên trong hệ thống. Kẻ tấn công chiếm được một máy thường đi tiếp theo hướng đông–tây, vì vậy hướng này cũng phải kiểm soát.
+
+**Hub-spoke** là cách bố trí mạng theo hình bánh xe: một VCN trung tâm (*hub*) chứa tường lửa và cổng Internet, các VCN ứng dụng (*spoke*) nối vào hub. Muốn ra Internet hay sang spoke khác đều phải qua hub, nên chỉ cần kiểm soát ở một nơi.
+
+**Stateful** nghĩa là tường lửa nhớ kết nối đã cho phép: đã cho gói đi thì tự động cho gói trả lời quay về, không cần viết rule cho chiều ngược lại.
+
+## 1.4. Khái niệm bảo mật cơ bản
+
+**Ba mục tiêu của bảo mật (CIA):**
+
+| Mục tiêu | Câu hỏi | Ví dụ biện pháp trong báo cáo |
+|---|---|---|
+| **Confidentiality** — bí mật | Người không có quyền có đọc được không? | IAM, mã hóa, bucket private |
+| **Integrity** — toàn vẹn | Dữ liệu có bị sửa trái phép không? | Versioning, Secure Boot, Audit |
+| **Availability** — sẵn sàng | Hệ thống có dùng được khi cần không? | Nhiều fault domain, rate limit của WAF |
+
+**Danh tính và quyền**
+
+- **Xác thực (authentication)** trả lời “anh là ai”; **phân quyền (authorization)** trả lời “anh được làm gì”.
+- **MFA** (xác thực nhiều yếu tố): ngoài mật khẩu còn cần thêm một thứ khác, ví dụ mã trên điện thoại. Lộ mật khẩu vẫn chưa đủ để đăng nhập.
+- **IAM** là dịch vụ quản lý danh tính và quyền. Trong OCI: người dùng (*user*) thuộc nhóm (*group*); **policy** là câu cho phép nhóm đó làm việc gì, trên loại tài nguyên nào, trong compartment nào. Bốn mức quyền tăng dần là *inspect* (liệt kê), *read* (đọc), *use* (sử dụng), *manage* (toàn quyền). **Không có câu cho phép thì mặc định bị từ chối.**
+- **Dynamic group** là nhóm gồm các máy thay vì người. Nhờ nó, máy ảo gọi được dịch vụ OCI mà không phải lưu mật khẩu trên máy.
+- **Least privilege** (quyền tối thiểu): chỉ cấp đúng quyền cần để làm việc.
+
+**Bảo vệ dữ liệu**
+
+- **Mã hóa (encryption)** biến dữ liệu thành dạng không đọc được nếu thiếu **khóa (key)**. *At rest* là mã hóa khi lưu trên đĩa; *in transit* là mã hóa khi truyền qua mạng.
+- **TLS** là giao thức mã hóa đường truyền, chính là chữ “S” trong HTTPS. **Chứng chỉ (certificate)** chứng minh máy chủ đúng là của tên miền đó; chứng chỉ do **CA** (tổ chức chứng thực) ký thì trình duyệt tin, còn *self-signed* là tự ký nên trình duyệt sẽ cảnh báo.
+- **HSM** là thiết bị phần cứng chuyên giữ khóa. **Vault** là dịch vụ quản lý khóa và secret của OCI. **CMK** là khóa do khách hàng tự quản lý, thay cho khóa mặc định của Oracle.
+- **Secret** là thông tin nhạy cảm mà ứng dụng cần, như mật khẩu database hay API key. Không được để trong mã nguồn.
+
+**Phát hiện và phản ứng**
+
+- **Log** là nhật ký hoạt động. **Audit log** ghi ai đã gọi API nào, lúc nào, kết quả ra sao. **SIEM** là hệ thống gom log từ nhiều nguồn để phân tích; **SOC** là đội trực an ninh dùng hệ thống đó.
+- **CVE** là mã số của một lỗ hổng đã công bố (ví dụ CVE-2021-44228 là Log4Shell). **CVSS** là thang điểm 0–10 đo mức nghiêm trọng; từ 9,0 là *Critical*. **Vá (patch)** là cập nhật phần mềm để sửa lỗ hổng.
+- **IDS** phát hiện dấu hiệu tấn công và cảnh báo; **IPS** phát hiện rồi **chặn** luôn.
+
+**Ba loại kiểm soát.** *Phòng ngừa* (chặn trước khi xảy ra), *phát hiện* (biết khi đã xảy ra) và *phản ứng* (xử lý sau khi biết). Cả ba đều cần thiết, vì không lớp phòng ngừa nào chặn được mọi thứ.
+
+**Tiêu chuẩn được nhắc tới**
+
+| Tên | Là gì |
+|---|---|
+| **CIS Benchmark** | Danh sách cấu hình an toàn được khuyến nghị cho từng nền tảng (OCI, hệ điều hành…) |
+| **PCI DSS** | Tiêu chuẩn bắt buộc theo yêu cầu của các tổ chức thẻ đối với đơn vị lưu trữ, xử lý hoặc truyền dữ liệu thẻ thanh toán |
+| **ISO/IEC 27001** | Tiêu chuẩn quốc tế về hệ thống quản lý an toàn thông tin |
+| **NIST CSF** | Khung quản lý rủi ro an ninh mạng của Mỹ, chia thành 6 chức năng |
+
+## 1.5. Các mối đe dọa thường gặp trên cloud
+
+| Mối đe dọa | Diễn ra thế nào | Lớp bảo vệ trong hệ thống | Xem ở |
+|---|---|---|---|
+| **Cấu hình sai** | Lỡ để bucket public hoặc mở cổng SSH ra toàn Internet | Security Zone chặn; Cloud Guard phát hiện | §2.6, §2.7 |
+| **Lộ tài khoản, lộ khóa** | Mật khẩu yếu, API key bị đưa lên GitHub | Quyền tối thiểu, dynamic group thay cho API key, Vault, Audit | §2.1, §2.5, §2.11 |
+| **Tấn công ứng dụng web** | *SQL injection* chèn lệnh vào ô nhập để đọc database; *XSS* chèn mã độc vào trang; *RCE* chạy lệnh từ xa trên máy chủ | WAF, IPS của Network Firewall | §2.3, §2.12 |
+| **Làm quá tải (DoS)** | Gửi rất nhiều request để hệ thống không phục vụ được | Rate limit của WAF | §2.3 |
+| **Khai thác lỗ hổng chưa vá** | Dùng CVE đã công bố trên máy chưa cập nhật | Vulnerability Scanning tìm lỗ hổng; OS Management Hub vá | §2.8, §2.13 |
+| **Di chuyển ngang** | Chiếm một máy rồi lan sang máy khác | Hub-spoke, NSG, FW-INT, Bastion | §2.2, §2.9, §2.12 |
+| **Đưa dữ liệu ra ngoài** | Gửi dữ liệu lấy được ra máy chủ của kẻ tấn công | Egress tập trung, chỉ mở 80/443, có IPS và log | §2.12 |
+| **Can thiệp lúc khởi động** | Cài mã độc chạy trước hệ điều hành (*bootkit*) | Shielded Instance | §2.13 |
+
+**Ví dụ một request đi qua các lớp.** Người dùng mở trang web của ứng dụng:
+
+1. Request vào hub qua Internet Gateway và bị lái tới tường lửa **FW-DMZ**; cổng khác 80/443 bị bỏ ngay tại đây.
+2. **Load Balancer** giải mã HTTPS, **WAF** đọc nội dung. Có dấu hiệu SQL injection thì trả lỗi 403.
+3. Request hợp lệ đi qua tường lửa **FW-INT**, được kiểm tra lần nữa.
+4. **NSG** chỉ cho phép Load Balancer nói chuyện với máy ứng dụng, đúng cổng cần thiết.
+5. Ứng dụng đọc dữ liệu trên ổ đĩa đã **mã hóa**, bằng mật khẩu lấy từ **Vault**.
+6. Log của tường lửa, WAF và luồng mạng được ghi lại để **phát hiện** và truy vết.
+
+## 1.6. Mô hình trách nhiệm chung (Shared Responsibility Model)
 
 | Tầng | Oracle chịu trách nhiệm | Khách hàng (lab) chịu trách nhiệm |
 |---|---|---|
@@ -38,7 +193,7 @@ Báo cáo trình bày các dịch vụ bảo mật của OCI được triển kh
 
 Hệ quả: dù OCI đạt các chứng nhận, **workload của khách hàng không tự động tuân thủ**. Landing Zone là nền móng giúp phần của khách hàng được làm đúng và làm nhất quán.
 
-## 1.2. Các nguyên tắc thiết kế áp dụng
+## 1.7. Các nguyên tắc thiết kế áp dụng
 
 - **Defense in depth** (phòng thủ nhiều lớp): Internet → FW-DMZ (IPS) → WAF/Public LB → FW-INT (IPS) → Private LB → NSG worker → NSG data. Mỗi lớp độc lập, một lớp sai cấu hình không làm hở toàn bộ.
 - **Least privilege và separation of duties**: mỗi nhóm admin chỉ có quyền trên compartment của mình; admin workload chỉ được *dùng* mạng, không được *sửa*; máy chỉ được đọc đúng secret có tiền tố của workload.
@@ -46,7 +201,7 @@ Hệ quả: dù OCI đạt các chứng nhận, **workload của khách hàng kh
 - **Preventive + Detective + Responsive**: Security Zone, IAM, firewall ngăn trước; Cloud Guard, VSS và log phát hiện; Events, Notifications và Cloud Guard responder phản ứng.
 - **Secure by default trong IaC**: cấu hình an toàn là giá trị mặc định của module (IMDSv1 tắt, default SL khóa, bucket private kèm versioning, mã hóa CMK).
 
-## 1.3. Danh mục dịch vụ bảo mật OCI và vai trò trong lab
+## 1.8. Danh mục dịch vụ bảo mật OCI và vai trò trong lab
 
 | Dịch vụ | Loại | Dùng để làm gì | Trong lab | Chi phí (tham khảo) |
 |---|---|---|---|---|
@@ -58,9 +213,12 @@ Hệ quả: dù OCI đạt các chứng nhận, **workload của khách hàng kh
 | Web Application Firewall | Phòng ngừa | Lọc HTTP theo OWASP, rate limit, access control | Gắn vào Public LB | Có hạn mức miễn phí |
 | Bastion | Truy cập | Phiên SSH/SOCKS có thời hạn tới tài nguyên private, không cần IP public/VPN | kubectl/helm, SSH worker | Free |
 | Vault (KMS) | Bảo vệ dữ liệu | Quản lý khóa trong HSM (FIPS 140-2 Level 3) và secret | Key AES-256 HSM; 2 secret tự sinh | Vault DEFAULT free |
-| Security Zones | Phòng ngừa | **Chặn ngay** thao tác vi phạm chính sách | 7 policy trên `cmp-lzp-security` | Free |
-| Cloud Guard | Phát hiện/Phản ứng | Phát hiện cấu hình sai, hoạt động rủi ro, mối đe dọa; responder tự khắc phục | Target toàn LZ | Free |
+| Security Zones | Phòng ngừa | **Chặn ngay** thao tác vi phạm chính sách | 7 policy trên `cmp-lzp-security`; 4 policy trên `cmp-demo-sz` | Free |
+| Cloud Guard | Phát hiện/Phản ứng | Phát hiện cấu hình sai, hoạt động rủi ro, mối đe dọa; responder tự khắc phục | Target toàn LZ; responder tự chạy ở lab bổ sung | Free |
 | Vulnerability Scanning | Phát hiện | Quét CVE, cổng mở, CIS benchmark của OS | Quét các worker OKE trong project | Free |
+| Shielded Instance | Phòng ngừa | Secure Boot, Measured Boot, TPM chống can thiệp khi khởi động | VM `vm-tndat-demo-os` | Free |
+| OS Management Hub / Autonomous Linux | Phòng ngừa/Phát hiện | Kiểm kê và vá hệ điều hành theo lịch; Ksplice vá kernel không khởi động lại | VM `vm-tndat-demo-os`, vá hằng ngày | Free |
+| Threat Intelligence | Phát hiện | Dữ liệu IP, tên miền, URL độc hại; Cloud Guard dùng để phát hiện | Tra cứu | Free |
 | Audit | Kiểm toán | Ghi mọi lời gọi API, giữ 365 ngày | Mặc định | Free |
 | Logging / Flow Logs | Phát hiện | Log luồng mạng, log LB, WAF, firewall, bucket | 22 log | 10 GB/tháng free |
 | Service Connector Hub | Kiểm toán | Chuyển log sang Object Storage/SIEM | Audit → bucket CMK | Free |
@@ -69,19 +227,54 @@ Hệ quả: dù OCI đạt các chứng nhận, **workload của khách hàng kh
 | Certificates | Bảo vệ dữ liệu | Quản lý CA và chứng chỉ TLS | ✘ (dùng self-signed) | Free |
 | Data Safe | Bảo vệ dữ liệu | Đánh giá bảo mật DB, masking, audit DB | ✘ (PostgreSQL chạy trong cluster) | Free cho DB trên OCI |
 
-## 1.4. Kiến trúc bảo mật của lab
+## 1.9. Kiến trúc toàn hệ thống
+
+Hệ thống gồm hai phần, đều nằm dưới compartment `tndat-lz-cmp`, region Tokyo:
+
+| Phần | Vai trò | Kiểm chứng | Xem ở |
+|---|---|---|---|
+| **A. Landing Zone và ứng dụng AIMS** | Kiến trúc đầy đủ kiểu production: hub-spoke, 2 firewall, WAF, OKE, Vault, log tập trung | 06–08/12/2026 | §1.9, §1.10, §2.1–2.12 |
+| **B. Lab bảo mật bổ sung** | Mở rộng các nhóm dịch vụ chưa có ở phần A: tự khắc phục cấu hình sai, bảo vệ hệ điều hành, tra cứu mối đe dọa | 22/12/2026 | §1.11, §2.6, §2.7, §2.13, §2.14 |
+
+Hai phần độc lập với nhau: không nối mạng, không dùng chung policy. Dải IP cũng không trùng (`10.157.0.0/16` và `10.201.0.0/24`).
+
+![Kiến trúc tổng hợp: phần A (Landing Zone, số 1–3) và phần B (lab bổ sung, số 4–6)](../architecture/png/hld-tong-hop.png){width=6.3in}
+
+Số trong hình: (1) hub, (2) spoke dùng chung, (3) spoke ứng dụng AIMS, (4) Security Zone chặn cấu hình sai, (5) bucket thử nghiệm cho Cloud Guard, (6) VM được bảo vệ ở mức hệ điều hành. Hai phần được triển khai ở hai thời điểm khác nhau, như ghi trên hình.
+
+**Năm nhóm dịch vụ bảo mật của OCI và hệ thống:**
+
+| Nhóm | Phần A | Phần B | Chưa triển khai |
+|---|---|---|---|
+| Phát hiện và khắc phục | Cloud Guard, Security Zones, Vulnerability Scanning | Security Zones, Cloud Guard với responder tự chạy, Threat Intelligence (tra cứu) | — |
+| Bảo vệ dữ liệu | Vault (key HSM, secret, CMK) | — | Certificates, Data Safe, Dedicated/External KMS |
+| Bảo vệ OS và workload | Bastion, Pod Security Admission | Shielded Instance, Autonomous Linux, OS Management Hub | — |
+| Bảo vệ hạ tầng | Network Firewall, WAF, NSG, Security List | Security List, subnet private | Zero Trust Packet Routing (ZPR) |
+| Danh tính và truy cập | IAM, dynamic group, Audit | IAM, dynamic group, Audit | MFA (cấp tenancy), Access Governance |
+
+**Phần A — cách chia compartment.** Màu trong sơ đồ thể hiện cấp quản lý; phần mờ là chỗ mở rộng có trong mẫu nhưng chưa dùng. Compartment dùng chung (`network`, `security`, `platform`) tách khỏi compartment của ứng dụng (`aims`), nên đội ứng dụng không sửa được mạng và cấu hình bảo mật.
+
+![Cấu trúc compartment của Landing Zone](../architecture/png/hld-lab-1.png){width=6.5in}
+
+**Phân quyền.** Mỗi nhóm người dùng chỉ có quyền trong phạm vi của mình.
 
 ![Sơ đồ IAM của lab (theo trang "3. SEC - IAM" của HLD)](../architecture/png/hld-lab-2.png){width=6.5in}
 
+**Mạng tổng thể.** (1) hub chứa firewall, Load Balancer và các cổng ra vào; (2) spoke dùng chung `platform`; (3) spoke `aims-prod` chạy ứng dụng. DRG nối ba VCN với nhau.
+
+![Mạng tổng thể hub-spoke (theo trang "5. NET - OVERVIEW" của HLD)](../architecture/png/hld-lab-3.png){width=6.5in}
+
+**Mạng của ứng dụng.** Chi tiết spoke `aims-prod`: bốn subnet private cho Load Balancer nội bộ, worker, Kubernetes API và dịch vụ dữ liệu.
+
 ![Mạng project AIMS trên OKE (theo trang "7. NET - PROJECT" của HLD)](../architecture/png/hld-lab-4.png){width=6.5in}
 
-## 1.5. Mô hình firewall của lab
+## 1.10. Mô hình firewall của Landing Zone
 
-OE LZ định nghĩa năm **Hub model**:
+Phần này nói về phần A (Landing Zone). OE LZ định nghĩa năm **Hub model**:
 
 | Model | Firewall trong hub | Ghi chú |
 |---|---|---|
-| **Hub A** | Hai OCI Network Firewall: **DMZ** (bắc–nam, Internet) và **Internal** (egress, đông–tây, giữa các spoke và với on-prem) | HLD LPBank và One-OE blueprint dùng model này. **Lab đang chạy Hub A** |
+| **Hub A** | Hai OCI Network Firewall: **DMZ** (bắc–nam, Internet) và **Internal** (egress, đông–tây, giữa các spoke và với on-prem) | HLD LPBank và One-OE blueprint dùng model này. **Landing Zone dùng Hub A** |
 | Hub B | Một OCI Network Firewall dùng chung cho bắc–nam và đông–tây | |
 | Hub C | Firewall bên thứ ba trên VM, cặp **active–active** sau Network Load Balancer | |
 | Hub D | Firewall bên thứ ba, cặp **active–passive** | |
@@ -100,6 +293,45 @@ OE LZ định nghĩa năm **Hub model**:
 **Khi chạy Hub E** (không firewall) lab bù bằng: WAF trên Public LB (L7), NSG theo vai trò (L3–L4), DRG route table tĩnh (spoke không định tuyến được sang spoke khác) và Security Zone. Hạn chế: egress của spoke không được kiểm tra tập trung (gap PCI 1.3.2, 11.5.1).
 
 ![Routing Hub A của lab (theo trang "8. Routing (PROD)" của HLD)](../architecture/png/hld-lab-5.png){width=6.5in}
+
+## 1.11. Kiến trúc lab bảo mật bổ sung
+
+Phần B gồm ba compartment nhỏ, mỗi compartment thể hiện một ý:
+
+![Kiến trúc lab bảo mật bổ sung trong tndat-lz-cmp](../architecture/png/hld-demo-labs.png){width=6.5in}
+
+| # | Compartment | Tài nguyên | Thể hiện điều gì |
+|---|---|---|---|
+| 1 | `cmp-demo-sz` | Security Zone `sz-tndat-demo` (recipe 4 policy), bucket `bkt-tndat-demo-in-zone` | **Phòng ngừa**: cấu hình sai bị từ chối ngay |
+| 2 | `cmp-demo-cg` | Bucket `bkt-tndat-demo-misconfig`, nằm ngoài Security Zone | **Phát hiện và phản ứng**: cấu hình sai lọt qua thì Cloud Guard xử lý |
+| 3 | `cmp-demo-os` | VCN, subnet private, Service Gateway, VM `vm-tndat-demo-os` | **Bảo vệ hệ điều hành**: khởi động an toàn và tự vá |
+
+**Tài nguyên dùng chung cho cả ba:**
+
+| Tài nguyên | Cấu hình |
+|---|---|
+| Cloud Guard target `cg-target-tndat-demo` | Theo dõi toàn bộ `tndat-lz-cmp`; detector *Configuration* và *Activity*; responder *Make Bucket Private* tự chạy, chỉ cho `bkt-tndat-demo-misconfig` |
+| Events rule `evt-tndat-demo-security` | Bắt sự kiện đổi cấu hình bucket, problem mới và problem đã khắc phục; đẩy vào topic `topic-tndat-demo-security` (chưa có người nhận đăng ký) |
+| Policy `pol-tndat-demo` | Cloud Guard chỉ được quản lý bucket trong `cmp-demo-cg`; VM chỉ được truy cập bản ghi của chính nó trong OS Management Hub |
+| Dynamic group `dg-tndat-demo-osmh` | Các VM trong `cmp-demo-os`; đây là tài nguyên duy nhất nằm ở cấp tenancy |
+
+**Mạng của lab:**
+
+| Thành phần | Giá trị |
+|---|---|
+| VCN | `vcn-tndat-demo-os`, `10.201.0.0/24` |
+| Subnet | `sn-tndat-demo-os-private`, `10.201.0.0/28`, cấm IP public |
+| Route table | `rt-tndat-demo-os-private`: một rule duy nhất, tới Oracle Services Network qua Service Gateway |
+| Security list | `sl-tndat-demo-os-private`: không có rule chiều vào; chiều ra chỉ TCP 443 tới Oracle Services Network |
+| Internet Gateway, NAT Gateway | Không có |
+
+**Các luồng trong lab:**
+
+| Luồng | Đường đi |
+|---|---|
+| Đổi bucket trong zone sang public | Người dùng → API Object Storage → Security Zone kiểm tra → **từ chối** |
+| Đổi bucket ngoài zone sang public | Người dùng → API → được phép → Audit ghi lại; Events gửi vào topic; Cloud Guard quét cấu hình → problem → responder đưa về private (theo thiết kế; kết quả đo ở §2.7) |
+| Vá hệ điều hành | VM → Service Gateway → OS Management Hub và kho gói của Oracle, không qua Internet |
 
 ---
 
@@ -240,7 +472,7 @@ OE LZ định nghĩa năm **Hub model**:
 
 **Dùng để làm gì.** Security List áp cho mọi VNIC trong subnet; NSG áp cho từng VNIC và có thể dùng một NSG khác làm nguồn/đích (phân đoạn theo vai trò). Cả hai đều *stateful*. Gói tin được chấp nhận nếu **ít nhất một** SL hoặc NSG liên quan cho phép — vì vậy default SL phải khóa trống. DRG route table quyết định một VCN "nhìn thấy" những mạng nào.
 
-**Ma trận luồng cho phép** (mọi luồng khác bị chặn; giữa hub ↔ platform/spoke và ra Internet còn phải khớp rule của Network Firewall ở §2.14):
+**Ma trận luồng cho phép** (mọi luồng khác bị chặn; giữa hub ↔ platform/spoke và ra Internet còn phải khớp rule của Network Firewall ở §2.12):
 
 | Nguồn | Đích | Cổng | Thành phần cho phép |
 |---|---|---|---|
@@ -561,7 +793,11 @@ Bài học: chỉ bật các nhóm *collaborative* thì payload đơn giản v�
 
 ![Ảnh 2.18 — Recipe szr-tndat-lzp-security (7 policy)](img/bc2/anh-2.18.png){width=6.3in}
 
-![Ảnh 2.19 — Tạo bucket public trong cmp-lzp-security bị Security Zone từ chối](img/bc2/anh-2.19.png){width=6.3in}
+**Lab bổ sung.** Zone `sz-tndat-demo` gắn vào `cmp-demo-sz`, recipe `szr-tndat-demo` gồm 4 policy: cấm bucket public, cấm Internet Gateway, cấm subnet public, cấm load balancer public.
+
+**Kiểm chứng** (22/12/2026): bucket `bkt-tndat-demo-in-zone` đang private; đổi sang public bị từ chối ngay (HTTP 403) với cùng thông báo, cả trên Console và qua CLI. Bucket vẫn private sau khi thử. Điểm cần nhớ: người thao tác **có đủ quyền IAM** nhưng vẫn bị chặn, vì Security Zone là lớp kiểm tra riêng, độc lập với IAM.
+
+![Ảnh 2.19 — Đổi bkt-tndat-demo-in-zone sang public bị Security Zone từ chối](img/bc2/anh-2.19.png){width=6.3in}
 
 ## 2.7. Cloud Guard
 
@@ -590,6 +826,29 @@ Mỗi problem chủ đích cần được *Dismiss* kèm lý do hoặc đưa và
 ![Ảnh 2.22 — Cloud Guard Problems](img/bc2/anh-2.22.png){width=6.3in}
 
 ![Ảnh 2.23 — Detector recipe cấu hình của Cloud Guard](img/bc2/anh-2.23.png){width=6.3in}
+
+**Lab bổ sung: tự khắc phục cấu hình sai.** Target `cg-target-tndat-demo` theo dõi `tndat-lz-cmp`. Responder *Make Bucket Private* đặt ở chế độ tự chạy, có điều kiện chỉ áp dụng cho đúng bucket thử nghiệm `bkt-tndat-demo-misconfig`, để không tự sửa nhầm bucket khác. Chuỗi thiết kế:
+
+1. Bucket bị đổi sang public. Compartment này không có Security Zone nên thao tác được phép.
+2. Detector quét cấu hình, tạo problem *Bucket is public* mức **Critical**.
+3. Responder đưa bucket về private.
+4. Audit ghi lại cả hai lần đổi; Events đẩy sự kiện vào topic.
+
+**Kết quả đo** (22/12/2026): **không đạt trong thời gian đo**. Bước 1 hoạt động và được Audit ghi lại; bước 2 và 3 không xảy ra.
+
+| Thời điểm | Sự kiện |
+|---|---|
+| 11:19:49 | Target được tạo |
+| 11:20:09 | Bucket (rỗng) bị đổi sang public |
+| 11:47:17–11:47:39 | Bucket private trong 22 giây do khởi động lại phép đo, sau đó public trở lại |
+| 12:50 | Kết thúc đo. Sau 62 phút public liên tục (90 phút kể từ khi tạo target) vẫn không có problem nào; bucket được đưa về private bằng tay |
+
+Đã kiểm tra và loại trừ: target ACTIVE và có đủ hai detector; rule *Bucket is public* bật ở mức Critical; responder bật ở chế độ tự chạy; Cloud Guard của tenancy đang bật, vùng báo cáo là Tokyo; policy cấp tenancy cho phép Cloud Guard đọc Object Storage. Trong các problem mà tài khoản lab xem được cũng không có problem nào thuộc loại khác. Thời gian đo đã vượt mốc 30–60 phút mà tài liệu của Oracle dùng để nhận biết bất thường. **Nguyên nhân chưa xác định**; cần đo lại với thời gian dài hơn, và gửi yêu cầu hỗ trợ tới Oracle nếu vẫn không có kết quả.
+
+**Nhận xét.** Security Zone chặn ngay tại lời gọi API; Cloud Guard phát hiện sau khi sự việc đã xảy ra và có khoảng trễ. Trong khoảng trễ đó dữ liệu đã lộ. Dữ liệu nhạy cảm cần đặt trong Security Zone, không nên chỉ dựa vào Cloud Guard.
+
+![Ảnh 2.20 — bkt-tndat-demo-misconfig sau khi bị đổi sang public (ngoài Security Zone nên được phép)](img/bc2/anh-2.20.png){width=6.3in}
+
 
 ## 2.8. Vulnerability Scanning Service (VSS)
 
@@ -1083,11 +1342,60 @@ Phát hiện từ `deny-all-log`: 216 kết nối bị chặn đều từ 3 work
 
 ![Ảnh 2.44 — Từ worker OKE (qua Bastion): IP ra Internet là NAT của hub 129.203.130.249; HTTPS 443 đi được; cổng 8080 bị firewall chặn](img/bc2/anh-2.44.png){width=6.3in}
 
+## 2.13. Shielded Instance, Autonomous Linux và OS Management Hub
+
+**Dùng để làm gì.** Tường lửa và WAF bảo vệ đường vào máy; nhóm dịch vụ này bảo vệ chính **hệ điều hành** bên trong.
+
+| Dịch vụ | Giải quyết vấn đề gì | Cách làm |
+|---|---|---|
+| **Shielded Instance** | Mã độc cài vào phần khởi động (*bootkit*, *rootkit*), chạy trước hệ điều hành nên khó phát hiện | *Secure Boot* chỉ cho chạy phần khởi động có chữ ký hợp lệ; *Measured Boot* ghi lại dấu vân tay của từng bước khởi động để so sánh; *TPM* là chip bảo mật ảo lưu các dấu vân tay đó |
+| **Oracle Autonomous Linux** | Máy không được vá kịp thời | Tự cập nhật hằng ngày. **Ksplice** vá nhân hệ điều hành (kernel) ngay khi đang chạy, không cần khởi động lại |
+| **OS Management Hub** | Có nhiều máy, không biết máy nào thiếu bản vá | Xem tập trung bản vá còn thiếu, đặt lịch cập nhật, xem báo cáo |
+
+VSS (§2.8) và OS Management Hub bổ sung cho nhau: VSS **chỉ ra** lỗ hổng, OS Management Hub **vá**.
+
+**Cấu hình lab.** VM `vm-tndat-demo-os` trong `cmp-demo-os`:
+
+| Thuộc tính | Giá trị |
+|---|---|
+| Kích cỡ | VM.Standard.E4.Flex, 1 OCPU, 8 GB RAM |
+| Hệ điều hành | Oracle Autonomous Linux 8 |
+| Shielded Instance | Secure Boot, Measured Boot, TPM: đều bật |
+| IMDSv1 | Tắt |
+| Mạng | Subnet private, không có IP public, không có rule chiều vào |
+| Đăng ký OS Management Hub | Tự động khi tạo máy, bằng profile Autonomous Linux 8 của Oracle; quyền cấp qua dynamic group, không lưu credential trên máy |
+| Lịch cập nhật | Hằng ngày lúc 04:20 UTC |
+
+**Kiểm chứng** (22/12/2026):
+
+- Ba tính năng Shielded đều ở trạng thái bật.
+- Khoảng 2 phút sau khi tạo, máy đã có trong OS Management Hub, trạng thái *Active*.
+- Lần kiểm kê đầu tiên cho thấy **188 bản cập nhật** đang chờ: 132 bảo mật, 55 sửa lỗi, 1 loại khác. Lịch cập nhật đầu tiên là 04:20 UTC ngày 23/12/2026, nên số này được đo **trước** khi máy tự vá.
+- Kernel lúc khởi động là 5.15.0-326, trong khi *effective kernel* (mức bảo mật thực tế đang chạy) là **5.15.0-327**: Ksplice đã vá kernel mà không cần khởi động lại.
+
+**Nhận xét.** Một image chính thức vẫn có thể thiếu hàng trăm bản cập nhật ngay khi vừa tạo máy. Vì vậy cần lịch vá tự động, không chỉ dựa vào image mới. Node pool OKE ở phần A chưa bật Secure Boot (xem §9).
+
+![Ảnh 2.45 — vm-tndat-demo-os: Secure Boot, Measured Boot và TPM đều bật](img/bc2/anh-2.45.png){width=4in}
+
+![Ảnh 2.46 — Tab OS Management của VM: lịch cập nhật tự động và phiên bản kernel](img/bc2/anh-2.46.png){width=6.3in}
+
+![Ảnh 2.47 — OS Management Hub: 132 bản cập nhật bảo mật, 55 bản sửa lỗi; effective kernel mới hơn kernel lúc khởi động](img/bc2/anh-2.47.png){width=6.3in}
+
+## 2.14. Threat Intelligence
+
+**Dùng để làm gì.** Threat Intelligence là cơ sở dữ liệu về dấu hiệu tấn công (*indicator*): IP, tên miền, URL và mã băm của file độc hại. Dữ liệu đến từ Oracle, nguồn mở và đối tác như CrowdStrike. Cloud Guard dùng dữ liệu này để nhận ra hoạt động đáng ngờ, ví dụ đăng nhập từ một IP có tiếng xấu.
+
+**Trong lab.** Dịch vụ không cần cấu hình; lab chỉ tra cứu. Cơ sở dữ liệu **không** phản ánh hoạt động trong tenancy: thấy một IP ở đây không có nghĩa là hệ thống đang bị IP đó tấn công. Theo thông báo của Oracle trên chính trang này, giao diện Console của dịch vụ thuộc diện ngừng hỗ trợ từ tháng 12/2025; CLI, SDK và API vẫn dùng bình thường.
+
+**Kiểm chứng** (22/12/2026): tỷ lệ các loại indicator trong cơ sở dữ liệu là URL 56,2%, tên miền 29,9%, địa chỉ IP 12,1%, còn lại là mã băm và loại khác.
+
+![Ảnh 2.48 — Cơ sở dữ liệu indicator của Threat Intelligence](img/bc2/anh-2.48.png){width=6.3in}
+
 ---
 
 # 3. Tổng hợp kiểm thử bảo mật
 
-Kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đổi).
+T1–T22 thuộc Landing Zone, kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đổi; T15: 08/12/2026). T23–T27 thuộc lab bổ sung, kiểm chứng ngày 22/12/2026.
 
 | # | Kiểm thử | Kỳ vọng | Kết quả | Bằng chứng |
 |---|---|---|---|---|
@@ -1113,6 +1421,11 @@ Kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đ
 | T20 | Egress chỉ cho web | 80/443 được; cổng khác bị chặn | ✅ | §2.12 c |
 | T21 | Đông–tây spoke → platform | Bị chặn | ✅ | §2.12 c |
 | T22 | Kết nối bị chặn có log | Có bản ghi `deny-all-log` | ✅ 216 bản ghi | §2.12 b |
+| T23 | Đổi bucket trong Security Zone của lab bổ sung sang public | Bị từ chối | ✅ HTTP 403, *Security Zone Violation* | §2.6 |
+| T24 | Shielded Instance trên VM | Secure Boot, Measured Boot, TPM bật | ✅ cả 3 | §2.13 |
+| T25 | OS Management Hub kiểm kê bản vá | Máy tự đăng ký, có danh sách bản cập nhật | ✅ 188 bản cập nhật, 132 bảo mật | §2.13 |
+| T26 | Ksplice vá kernel khi đang chạy | Effective kernel mới hơn kernel lúc khởi động | ✅ 5.15.0-327 so với 5.15.0-326 | §2.13 |
+| T27 | Cloud Guard tự đưa bucket public về private | Có problem, bucket trở lại private | ❌ Không đạt trong thời gian đo: 62 phút không có problem, chưa rõ nguyên nhân | §2.7 |
 
 ---
 
@@ -1171,7 +1484,7 @@ Kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đ
 | CIS | Khuyến nghị | Trạng thái | Cách đáp ứng |
 |---|---|---|---|
 | 3.1 | Tắt legacy IMDS (v1) | **Đạt** | Node pool tắt legacy IMDS; test trên worker trả 404 |
-| 3.2 | Bật Secure Boot | **Chưa** | Node pool OKE chưa bật Shielded instance / Secure Boot |
+| 3.2 | Bật Secure Boot | **Một phần** | VM `vm-tndat-demo-os` bật Secure Boot, Measured Boot, TPM (§2.13); node pool OKE chưa bật |
 | 3.3 | Bật in-transit encryption | **Đạt** | Node pool bật mã hóa in-transit cho boot volume và PV |
 
 ## 5.4. Mục 4 — Logging and Monitoring
@@ -1221,11 +1534,11 @@ Kiểm chứng ngày 07/12/2026 (trừ T3: 06/12/2026, cấu hình WAF không đ
 |---|---|---|---|---|---|
 | 1. IAM | 3 | 0 | 5 | 9 | 17 |
 | 2. Networking | 5 | 0 | 0 | 3 | 8 |
-| 3. Compute | 2 | 0 | 1 | 0 | 3 |
+| 3. Compute | 2 | 1 | 0 | 0 | 3 |
 | 4. Logging & Monitoring | 4 | 9 | 5 | 0 | 18 |
 | 5. Storage | 4 | 1 | 0 | 1 | 6 |
 | 6. Asset | 2 | 0 | 0 | 0 | 2 |
-| **Tổng** | **20** | **10** | **11** | **13** | **54** |
+| **Tổng** | **20** | **11** | **10** | **13** | **54** |
 
 > Các khoảng trống chủ yếu nằm ở **cấp tenancy** (MFA, password policy, event ở root) hoặc **quy trình vận hành** (xoay vòng key/credential). Đánh giá chính thức nên chạy công cụ kiểm tra CIS miễn phí của Oracle (*OCI CIS Landing Zone Quick Start*), chỉ cần quyền đọc, xuất báo cáo HTML/CSV.
 
@@ -1241,8 +1554,8 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 |---|---|---|---|
 | 1.2.1 | Có chuẩn cấu hình NSC, được phê duyệt | Rule NSG/SL và **policy Network Firewall** khai báo bằng Terraform, review qua Git | **Đạt** |
 | 1.2.2 | Thay đổi NSC theo quy trình change control | Mọi thay đổi qua Terraform/ORM plan → apply; event `network-changes` | **Một phần** (chưa có bước phê duyệt PR) |
-| 1.2.3 | Sơ đồ mạng chính xác | Sơ đồ mạng và routing theo mẫu HLD (§1.4, §1.5); bảng route/rule sinh từ cấu hình thật | **Đạt** |
-| 1.2.4 | Sơ đồ luồng dữ liệu | Bảng luồng §1.5, ma trận §2.2 | **Đạt** |
+| 1.2.3 | Sơ đồ mạng chính xác | Sơ đồ mạng và routing theo mẫu HLD (§1.9–1.11); bảng route/rule sinh từ cấu hình thật | **Đạt** |
+| 1.2.4 | Sơ đồ luồng dữ liệu | Bảng luồng §1.10, §1.11, ma trận §2.2 | **Đạt** |
 | 1.2.5 | Mọi dịch vụ, cổng được phép đều được xác định và phê duyệt | Mỗi rule có `description` | **Đạt** |
 | 1.2.7 | Rà soát NSC 6 tháng/lần | Drift detection của ORM; chưa có lịch | **Một phần** |
 | 1.3.1 | Giới hạn inbound vào CDE | Private LB chỉ nhận 80 từ Public LB; worker chỉ nhận NodePort từ Private LB, 22 từ Bastion; NSG data chỉ nhận từ worker; FW-INT chỉ cho các luồng khai báo | **Đạt** |
@@ -1297,7 +1610,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | PCI | Nội dung | Kiểm soát | Trạng thái |
 |---|---|---|---|
 | 6.3.1 | Xác định và xếp hạng lỗ hổng | VSS (CVE theo CVSS, CIS): lượt quét 08/12/2026 xếp hạng 51 Critical, 186 High; Cloud Guard | **Đạt** |
-| 6.3.3 | Vá bản vá critical trong 1 tháng | Image pin digest; cập nhật bằng Terraform | **Một phần** (chưa có quy trình) |
+| 6.3.3 | Vá bản vá critical trong 1 tháng | Image pin digest; cập nhật bằng Terraform; lab bổ sung vá OS hằng ngày bằng OS Management Hub (§2.13) | **Một phần** (chưa áp dụng cho worker OKE) |
 | 6.4.1 | Bảo vệ ứng dụng web public trước tấn công đã biết | WAF chế độ BLOCK | **Đạt** |
 | **6.4.2** | **Giải pháp kỹ thuật tự động** phát hiện và chặn tấn công web cho ứng dụng public; bật, cập nhật, ghi log, cảnh báo | **OCI WAF** gắn trên LB; protection rules do Oracle cập nhật; log WAF | **Đạt** (chưa có alarm dựa trên log WAF) |
 | 6.4.3 | Quản lý script trên trang thanh toán | Ứng dụng | N/A |
@@ -1383,7 +1696,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | 5.16 | Identity management | Group, dynamic group | **Đạt** |
 | 5.17 | Authentication information | Secret trong Vault; SSH key; khóa phiên Bastion riêng | **Đạt** |
 | 5.18 | Access rights | Least privilege; chưa rà soát định kỳ | **Một phần** |
-| 5.23 | Information security for use of cloud services | Landing Zone theo OE LZ, shared responsibility (§1.1) | **Đạt** |
+| 5.23 | Information security for use of cloud services | Landing Zone theo OE LZ, shared responsibility (§1.6) | **Đạt** |
 | 5.24–5.26 | Incident management planning, assessment, response | Cloud Guard problem → Events → ONS; responder | **Một phần** |
 | 5.28 | Collection of evidence | Audit lưu dài hạn trong bucket CMK | **Đạt** |
 | 5.30 | ICT readiness for business continuity | IaC dựng lại được; chưa có DR | **Một phần** |
@@ -1392,7 +1705,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | 8.3 | Information access restriction | Điều kiện `target.secret.name` | **Đạt** |
 | 8.5 | Secure authentication | SSH key + Bastion; MFA ngoài phạm vi | **Một phần** |
 | 8.7 | Protection against malware | VSS, Cloud Guard; không có anti-malware | **Một phần** |
-| 8.8 | Management of technical vulnerabilities | VSS hằng ngày (CVE + CIS); đã có báo cáo lỗ hổng (§2.8) | **Đạt** (phát hiện); quy trình vá: **Chưa** |
+| 8.8 | Management of technical vulnerabilities | VSS hằng ngày (CVE + CIS); đã có báo cáo lỗ hổng (§2.8); vá OS hằng ngày trên VM lab bổ sung (§2.13) | **Đạt** (phát hiện); quy trình vá: **Một phần** |
 | 8.9 | Configuration management | Terraform, ORM drift, Security Zone | **Đạt** |
 | 8.12 | Data leakage prevention | Security Zone (cấm bucket public); không có IP public | **Một phần** |
 | 8.13 | Information backup | Bucket versioning; chưa có backup DB | **Một phần** |
@@ -1417,7 +1730,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 |---|---|---|
 | **GV** Govern | Chiến lược, vai trò, chính sách | Compartment, IAM group theo vai trò, Budget, tag |
 | **ID** Identify | Kiểm kê, đánh giá rủi ro | Terraform state, VSS, Cloud Guard configuration detector |
-| **PR** Protect | Bảo vệ | IAM least privilege, NSG/SL/DRG, Network Firewall, WAF, Vault, Security Zone, Bastion, PSA |
+| **PR** Protect | Bảo vệ | IAM least privilege, NSG/SL/DRG, Network Firewall, WAF, Vault, Security Zone, Bastion, PSA, Shielded Instance, OS Management Hub |
 | **DE** Detect | Phát hiện | Cloud Guard, IPS + threat log, flow log, log WAF, alarm |
 | **RS** Respond | Phản ứng | Events → Notifications, Cloud Guard responder |
 | **RC** Recover | Phục hồi | IaC dựng lại (ORM), bucket versioning |
@@ -1433,6 +1746,8 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | Cao | FW-DMZ không đọc được payload trong HTTPS | PCI 11.5.1 | Bật *SSL inbound inspection* trên FW-DMZ với chứng chỉ của LB (chứng chỉ trong Vault) | Free (đã trả phí firewall) |
 | Trung bình | Chưa có Kubernetes NetworkPolicy giữa namespace (CNI flannel không hỗ trợ) | PCI 1.3.1, 7.2.6; ISO 8.22 | VCN-Native Pod Networking (NSG theo pod) hoặc Calico | Free |
 | Trung bình | Node pool chưa bật Secure Boot | CIS 3.2 | Node pool dùng Shielded instance | Free |
+| Trung bình | Chưa chứng minh được Cloud Guard tự khắc phục bucket public | PCI 10.4.1; ISO 8.16 | Đo lại với thời gian dài hơn; mở yêu cầu hỗ trợ Oracle nếu vẫn không có problem. Trong lúc chờ, dùng Security Zone để chặn | Free |
+| Trung bình | Worker OKE chưa có lịch vá hệ điều hành | PCI 6.3.3; ISO 8.8 | Thay node theo image OKE mới định kỳ; máy ảo thường dùng OS Management Hub như §2.13 | Free |
 | Trung bình | Không xoay vòng key và secret | CIS 4.16; PCI 3.7.4, 8.6.3 | Bật tự động xoay key; lịch xoay secret | Free |
 | Trung bình | Event rule chưa đủ | CIS 4.3–4.12, 4.18 | Bổ sung create/delete VCN, route table, security list, NAT, SGW, DRG; với tenancy riêng, đặt rule ở root | Free |
 | Trung bình | Không có alarm theo log WAF/firewall | PCI 6.4.2, 10.4.1.1 | Chuyển log qua Service Connector sang Monitoring metric hoặc Logging Analytics | Free/thấp |
@@ -1467,7 +1782,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 **Tài liệu dịch vụ OCI**
 
 9. *Security Guide / Shared Security Model* — <https://docs.oracle.com/en-us/iaas/Content/Security/Concepts/security_guide.htm>.
-10. *Cloud Guard* — <https://docs.oracle.com/en-us/iaas/cloud-guard/home.htm>.
+10. *Cloud Guard* — <https://docs.oracle.com/en-us/iaas/cloud-guard/home.htm>; *Troubleshooting* — <https://docs.oracle.com/en-us/iaas/Content/cloud-guard/using/trouble.htm>.
 11. *Security Zones* — <https://docs.oracle.com/en-us/iaas/security-zone/home.htm>; *Security Zone Policies* — <https://docs.oracle.com/en-us/iaas/security-zone/using/security-zone-policies.htm>.
 12. *Vault (Key Management)* — <https://docs.oracle.com/en-us/iaas/Content/KeyManagement/home.htm>; *Secret generation* — <https://docs.oracle.com/en-us/iaas/Content/KeyManagement/Tasks/managingsecrets_topic-secret-generation.htm>.
 13. *Vulnerability Scanning* — <https://docs.oracle.com/en-us/iaas/scanning/home.htm>.
@@ -1482,3 +1797,72 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 22. *Events* — <https://docs.oracle.com/en-us/iaas/Content/Events/home.htm>; *Notifications* — <https://docs.oracle.com/en-us/iaas/Content/Notification/home.htm>.
 23. *Getting Instance Metadata (IMDSv2)* — <https://docs.oracle.com/en-us/iaas/Content/Compute/Tasks/gettingmetadata.htm>.
 24. *Oracle Cloud Compliance (PCI DSS AoC, ISO 27001…)* — <https://www.oracle.com/corporate/cloud-compliance/>.
+25. NIST. *SP 800-145 — The NIST Definition of Cloud Computing* — <https://csrc.nist.gov/pubs/sp/800/145/final>.
+26. *Welcome to Oracle Cloud Infrastructure* — <https://docs.oracle.com/en-us/iaas/Content/GSG/Concepts/baremetalintro.htm>; *Concepts and Terminology* — <https://docs.oracle.com/en-us/iaas/Content/GSG/Concepts/concepts.htm>.
+27. *Regions and Availability Domains* — <https://docs.oracle.com/en-us/iaas/Content/General/Concepts/regions.htm>.
+28. *Networking Overview* — <https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm>; *IAM Overview* — <https://docs.oracle.com/en-us/iaas/Content/Identity/Concepts/overview.htm>.
+29. *Shielded Instances* — <https://docs.oracle.com/en-us/iaas/Content/Compute/References/shielded-instances.htm>.
+30. *OS Management Hub* — <https://docs.oracle.com/en-us/iaas/osmh/doc/home.htm>.
+31. *Threat Intelligence* — <https://docs.oracle.com/en-us/iaas/Content/threat-intel/home.htm>.
+
+---
+
+# Phụ lục A — Thuật ngữ
+
+| Thuật ngữ | Giải thích ngắn |
+|---|---|
+| AD / FD | Availability Domain / Fault Domain: trung tâm dữ liệu / nhóm phần cứng độc lập trong region |
+| Agent | Phần mềm nhỏ chạy trên máy để thu thập thông tin hoặc nhận lệnh từ dịch vụ quản lý |
+| API | Giao diện để chương trình gọi dịch vụ; mọi thao tác trên OCI đều là lời gọi API |
+| Audit log | Nhật ký ghi mọi lời gọi API: ai, lúc nào, làm gì, kết quả |
+| Bastion | Điểm vào quản trị có thời hạn tới máy không có IP public |
+| Bucket | Nơi chứa file trong Object Storage |
+| CIDR | Cách viết dải địa chỉ IP, ví dụ 10.157.0.0/16 |
+| CMK / MEK | Khóa mã hóa do khách hàng quản lý / khóa chính trong Vault dùng để bảo vệ các khóa khác |
+| CNI | Thành phần lo mạng cho pod trong Kubernetes |
+| Compartment | Ngăn chứa tài nguyên, là ranh giới phân quyền |
+| Container / pod / worker | Gói ứng dụng / đơn vị chạy nhỏ nhất trong Kubernetes / máy chạy các pod |
+| CVE / CVSS | Mã số lỗ hổng / thang điểm mức nghiêm trọng |
+| Detector / responder | Thành phần phát hiện / thành phần xử lý của Cloud Guard |
+| DMZ | Vùng đệm giữa Internet và mạng nội bộ |
+| DRG | Bộ định tuyến nối các VCN và on-prem |
+| Drift | Hạ tầng thật khác với mã nguồn mô tả nó |
+| Dynamic group | Nhóm gồm các máy, dùng để cấp quyền cho máy |
+| Egress / ingress | Chiều ra / chiều vào |
+| Flow log | Nhật ký các kết nối mạng được cho phép hoặc bị từ chối |
+| Gap | Điểm còn thiếu so với tiêu chuẩn |
+| Hardening | Tắt và siết các cấu hình không cần thiết để giảm bề mặt tấn công |
+| HSM | Thiết bị phần cứng chuyên giữ khóa mã hóa |
+| Hub / spoke | VCN trung tâm / VCN của ứng dụng |
+| IaC | Hạ tầng viết bằng mã nguồn (Terraform) |
+| IDS / IPS | Hệ thống phát hiện / ngăn chặn xâm nhập |
+| IMDS | Dịch vụ cho máy ảo đọc thông tin về chính nó. IMDSv1 dễ bị lợi dụng để lấy trộm quyền của máy nên cần tắt, chỉ dùng IMDSv2 |
+| Kernel | Nhân của hệ điều hành |
+| Landing Zone | Bộ khung cloud dựng sẵn theo chuẩn |
+| MFA | Xác thực nhiều yếu tố |
+| NAT | Cho máy có IP private gọi ra Internet bằng một IP public chung |
+| NSG / Security List | Tường lửa áp cho từng nhóm card mạng / cho cả subnet |
+| OKE | Kubernetes do OCI quản lý |
+| ORM | OCI Resource Manager: dịch vụ chạy Terraform trên OCI |
+| OWASP | Tổ chức công bố danh sách các lỗi bảo mật web phổ biến nhất |
+| Payload | Phần nội dung mang mã tấn công trong một request |
+| Policy | Câu quy định quyền trong IAM, hoặc bộ quy tắc của một dịch vụ bảo mật |
+| Problem | Một vấn đề do Cloud Guard phát hiện |
+| PV / PVC | Ổ đĩa lâu dài trong Kubernetes / yêu cầu xin ổ đĩa đó |
+| Rate limit | Giới hạn số request trong một khoảng thời gian |
+| Recipe | Bộ quy tắc của Cloud Guard, Security Zone hoặc VSS |
+| Secret | Mật khẩu, API key, token… mà ứng dụng cần |
+| Secure Boot | Chỉ cho chạy phần khởi động có chữ ký hợp lệ |
+| Shared responsibility | Mô hình phân chia trách nhiệm giữa nhà cung cấp và khách hàng |
+| SIEM / SOC | Hệ thống gom và phân tích log / đội trực an ninh |
+| SOCKS5 | Kiểu đường hầm mạng, cho phép tới nhiều máy đích qua một phiên Bastion |
+| State (Terraform) | File ghi lại những gì Terraform đã tạo |
+| Stateful | Tường lửa nhớ kết nối, tự cho gói trả lời quay về |
+| Target | Phạm vi mà Cloud Guard hoặc VSS theo dõi |
+| Tenancy | Toàn bộ tài khoản OCI của một tổ chức |
+| TLS | Giao thức mã hóa đường truyền, dùng trong HTTPS |
+| Topic | Kênh thông báo; ai đăng ký thì nhận được |
+| VCN / subnet | Mạng riêng ảo / một phần của mạng đó |
+| WAF | Tường lửa đọc nội dung HTTP để chặn tấn công web |
+| Workload | Ứng dụng và những gì cần để chạy ứng dụng đó |
+| Zero trust | Không mặc định tin ai, kể cả bên trong mạng; mọi truy cập đều phải được kiểm tra |
