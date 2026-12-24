@@ -195,7 +195,7 @@ Hệ quả: dù OCI đạt các chứng nhận, **workload của khách hàng kh
 
 ## 1.7. Các nguyên tắc thiết kế áp dụng
 
-- **Defense in depth** (phòng thủ nhiều lớp): Internet -> FW-DMZ (IPS) -> WAF/Public LB -> FW-INT (IPS) -> Private LB -> NSG worker -> NSG data. Mỗi lớp độc lập, một lớp sai cấu hình không làm hở toàn bộ.
+- **Defense in depth** (phòng thủ nhiều lớp): Internet -> FW-DMZ (IPS) -> WAF/Public LB -> FW-INT (IPS) -> Private LB -> NSG worker (NSG data tạo sẵn cho DB managed, hiện chưa dùng). Mỗi lớp độc lập, một lớp sai cấu hình không làm hở toàn bộ.
 - **Least privilege và separation of duties**: mỗi nhóm admin chỉ có quyền trên compartment của mình; admin workload chỉ được *dùng* mạng, không được *sửa*; máy chỉ được đọc đúng secret có tiền tố của workload.
 - **Zero trust ở tầng mạng**: không máy nào có IP public. Quản trị đi qua Bastion, mỗi phiên có thời hạn và chỉ mở cho IP được phép; firewall chỉ cho các luồng khai báo, còn lại bị DROP và ghi log.
 - **Preventive + Detective + Responsive**: Security Zone, IAM, firewall ngăn trước; Cloud Guard, VSS và log phát hiện; Events, Notifications và Cloud Guard responder phản ứng.
@@ -237,10 +237,6 @@ Hệ thống gồm hai phần, đều nằm dưới compartment `tndat-lz-cmp`, 
 | **B. Lab bảo mật bổ sung** | Mở rộng các nhóm dịch vụ chưa có ở phần A: tự khắc phục cấu hình sai, bảo vệ hệ điều hành, tra cứu mối đe dọa | 22/12/2026 | Mục 1.11, mục 2.6, mục 2.7, mục 2.13, mục 2.14 |
 
 Hai phần độc lập với nhau: không nối mạng, không dùng chung policy. Dải IP cũng không trùng (`10.157.0.0/16` và `10.201.0.0/24`).
-
-![Kiến trúc tổng hợp: phần A (Landing Zone, số 1-3) và phần B (lab bổ sung, số 4-6)](../architecture/png/hld-tong-hop.png){width=6.3in}
-
-Số trong hình: (1) hub, (2) spoke dùng chung, (3) spoke ứng dụng AIMS, (4) Security Zone chặn cấu hình sai, (5) bucket thử nghiệm cho Cloud Guard, (6) VM được bảo vệ ở mức hệ điều hành. Hai phần được triển khai ở hai thời điểm khác nhau, như ghi trên hình.
 
 **Năm nhóm dịch vụ bảo mật của OCI và hệ thống:**
 
@@ -1578,7 +1574,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | 1.2.4 | Sơ đồ luồng dữ liệu | Bảng luồng mục 1.10, mục 1.11, ma trận mục 2.2 | **Đạt** |
 | 1.2.5 | Mọi dịch vụ, cổng được phép đều được xác định và phê duyệt | Mỗi rule có `description` | **Đạt** |
 | 1.2.7 | Rà soát NSC 6 tháng/lần | Drift detection của ORM; chưa có lịch | **Một phần** |
-| 1.3.1 | Giới hạn inbound vào CDE | Private LB chỉ nhận 80 từ Public LB; worker chỉ nhận NodePort từ Private LB, 22 từ Bastion; NSG data chỉ nhận từ worker; FW-INT chỉ cho các luồng khai báo | **Đạt** |
+| 1.3.1 | Giới hạn inbound vào CDE | Private LB chỉ nhận 80 từ Public LB; worker chỉ nhận NodePort từ Private LB, 22 từ Bastion; FW-INT chỉ cho các luồng khai báo. NSG data (chỉ nhận từ worker) tạo sẵn cho DB managed, hiện chưa dùng | **Đạt** |
 | 1.3.2 | Giới hạn outbound từ CDE | Egress tập trung qua FW-INT (IPS), chỉ 80/443 tới địa chỉ ngoài 10/8; kết nối khác bị DROP và ghi log | **Đạt** (Hub A) |
 | 1.3.3 | NSC giữa mạng không dây và CDE | N/A | N/A |
 | 1.4.1 | NSC giữa mạng tin cậy và không tin cậy | Hub DMZ (LB + WAF) tách khỏi spoke private | **Đạt** |
@@ -1645,7 +1641,7 @@ Phạm vi giả định: AIMS là ứng dụng thương mại điện tử. Nế
 | 7.2.2 | Quyền theo chức năng công việc, least privilege | 5 group, quyền theo compartment | **Đạt** |
 | 7.2.4 | Rà soát quyền user 6 tháng/lần | Group `auditors` đọc được; chưa có quy trình | **Chưa** |
 | 7.2.5 | Tài khoản ứng dụng và hệ thống theo least privilege | Dynamic group chỉ `read secret-bundles` với `aims-prod-*` | **Đạt** |
-| 7.2.6 | Hạn chế truy cập kho dữ liệu CHD | PostgreSQL trong namespace `data`; NSG data chỉ nhận từ worker | **Một phần** (chưa có NetworkPolicy giữa namespace) |
+| 7.2.6 | Hạn chế truy cập kho dữ liệu CHD | PostgreSQL chạy trong cụm OKE, namespace `data`, truy cập bằng mật khẩu lấy từ Vault. NSG data tạo sẵn cho DB managed, hiện chưa dùng | **Một phần** (chưa có NetworkPolicy giữa namespace) |
 | 7.3.1 | Hệ thống kiểm soát truy cập | OCI IAM (deny by default) | **Đạt** |
 
 ## Yêu cầu 8 - Định danh và xác thực
