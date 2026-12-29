@@ -270,7 +270,7 @@ Phần này nói về phần A (Landing Zone). OE LZ định nghĩa năm **Hub m
 
 | Model | Firewall trong hub | Ghi chú |
 |---|---|---|
-| **Hub A** | Hai OCI Network Firewall: **DMZ** (bắc-nam, Internet) và **Internal** (egress, đông-tây, giữa các spoke và với on-prem) | HLD LPBank và One-OE blueprint dùng model này. **Landing Zone dùng Hub A** |
+| **Hub A** | Hai OCI Network Firewall: **DMZ** (bắc-nam, Internet) và **Internal** (egress, đông-tây, giữa các spoke và với on-prem) | HLD mẫu và One-OE blueprint dùng model này. **Landing Zone dùng Hub A** |
 | Hub B | Một OCI Network Firewall dùng chung cho bắc-nam và đông-tây | |
 | Hub C | Firewall bên thứ ba trên VM, cặp **active-active** sau Network Load Balancer | |
 | Hub D | Firewall bên thứ ba, cặp **active-passive** | |

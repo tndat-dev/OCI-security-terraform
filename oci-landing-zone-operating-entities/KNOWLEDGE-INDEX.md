@@ -20,7 +20,7 @@ Vì vậy một số link trong các `runtime/readme.md` trỏ tới file JSON s
 | 1 | Tổng quan OE LZ, các repo module | `README.md` | Báo cáo 1 §1 |
 | 2 | Chọn blueprint (One-OE / Multi-OE / Multi-tenancy) | `blueprints/readme.md`, `blueprints/one-oe/readme.md`, `blueprints/multi-oe/readme.md` | Lab theo mô hình Multi-OE rút gọn |
 | 3 | Thiết kế Multi-OE (compartment L0–L6, IAM, posture, network) | `blueprints/multi-oe/generic_v2/design/` (drawio + ảnh) | Nguồn icon/màu cho `docs/architecture` |
-| 4 | Hub models A–E (firewall hay không) | `addons/oci-hub-models/readme.md`, `hub_a/` … `hub_e/` | Lab = **Hub E**; HLD LPBank = **Hub A** |
+| 4 | Hub models A–E (firewall hay không) | `addons/oci-hub-models/readme.md`, `hub_a/` … `hub_e/` | Lab = **Hub E**; HLD mẫu = **Hub A** |
 | 5 | Bastion (SOCKS5, DNS proxy) | `addons/oci-bastion/README.md` | `scripts/41-bastion-ssh.sh` |
 | 6 | Security Zones (recipe 01/02) | `addons/oci-security-zones/README.md` | Security Zone cho `cmp-lzp-security` |
 | 7 | CIS Benchmark trong OE LZ | `commons/content/cis.md` | Báo cáo 2 — mapping CIS |

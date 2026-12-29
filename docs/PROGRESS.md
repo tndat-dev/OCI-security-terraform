@@ -26,7 +26,7 @@ Parent: `mb-home-cmp` (`...dx6mpmfimpaq`, dưới root — KHÔNG phải bản t
 - [x] 3. Deploy lz-core qua ORM (OCI CLI)
 - [x] 4. Stack app-aims, deploy Terraform CLI, kiểm tra http
 - [x] 5. Security addons hoạt động (CG, SZ, VSS, Vault, Bastion, Logging, Events, WAF, Budget)
-- [x] 6. Drawio: HLD_LZ_OCI_tndat_LAB.drawio — 5 trang LẤY TỪ MẪU HLD LPBank (docs/architecture/build_lab_hld.py + hld_kit.py, không tự vẽ); PNG docs/architecture/png/hld-lab-*.png
+- [x] 6. Drawio: HLD_LZ_OCI_tndat_LAB.drawio — 5 trang LẤY TỪ MẪU HLD (docs/architecture/build_lab_hld.py + hld_kit.py, không tự vẽ); PNG docs/architecture/png/hld-lab-*.png
 - [x] 7. Dọn OE: 587MB -> 118MB -> 101MB (lần 2 bỏ json/yml/sh, ảnh không dùng, 0_archive); chỉ còn md + sơ đồ (KNOWLEDGE-INDEX.md)
 - [x] 8. Báo cáo 1: Terraform; Báo cáo 2: Cloud security
 - [ ] 9. Hub A (OCI NFW) bật để chụp ảnh -> fw-off sau khi chụp xong (user sẽ báo)
